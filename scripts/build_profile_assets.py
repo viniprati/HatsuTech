@@ -1,4 +1,4 @@
-"""Rebuild the original SVG and transparent PNG badges from shared geometry."""
+"""Draw the ten Animes Café enamel pins in SVG and PNG from one set of paths."""
 from __future__ import annotations
 
 import math
@@ -6,143 +6,201 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "assets/profile/badges"
-INK = "#ecf4ef"
-BASE = "#163b46"
-ACCENTS = ("#94cfb4", "#edbd83", "#8acbe0", "#b5ace2", "#a7c5eb",
-           "#ace0c3", "#efa47c", "#87c8c2", "#e9cf85", "#e6a8b7")
-IDS = ("lenda_do_cafe", "cafeinado", "voz_do_cafe", "criador_da_hatsu", "maratonista",
-       "primeiro_gole", "presenca_marcante", "alma_da_guilda", "campeao_de_eventos", "apoiador_do_cafe")
+OUT = Path(__file__).resolve().parents[1] / "assets/profile/badges"
+INK = "#352536"
+CREAM = "#FFF4D9"
+GOLD = "#FFC450"
+ORANGE = "#F3823A"
+ROSE = "#F96679"
+MINT = "#55D5B6"
+TEAL = "#168B8B"
+BLUE = "#68BDFC"
+VIOLET = "#A28AF8"
+SCALE = 12
 
 
-def geometry(index):
-    """64 px design grid; shapes stay inside an eight-pixel safe area."""
-    accent = ACCENTS[index]
-    shapes = [("ellipse", (3, 3, 61, 61), BASE, None, 0),
-              ("ellipse", (5, 5, 59, 59), None, accent, 1.5)]
+def star(x, y, r):
+    return [(x + math.sin(i * math.pi / 5) * (r if i % 2 == 0 else r * .5),
+             y - math.cos(i * math.pi / 5) * (r if i % 2 == 0 else r * .5)) for i in range(10)]
 
-    def line(points, color=INK, width=2.5):
-        shapes.append(("line", points, color, width))
 
-    def rect(box, radius=3, color=INK):
-        shapes.append(("rect", box, radius, None, color, 2.5))
+def geometry(aid):
+    """64-unit canvas. Pairs are vertices, quadruples are quadratic control/end points."""
+    shapes = []
 
-    def arc(box, start, end, color=INK):
-        shapes.append(("arc", box, start, end, color, 2.5))
+    def shape(fill, *points, stroke=INK, width=3):
+        shapes.append((points, fill, stroke, width))
 
-    def cup():
-        line([(18, 29), (18, 36), (21, 43), (25, 46), (37, 46), (41, 43), (43, 36), (43, 29), (18, 29)])
-        arc((37, 30, 51, 41), 270, 450)
-        line([(18, 49), (44, 49)], accent)
+    def line(*points, color=INK, width=3):
+        shape(None, *points, stroke=color, width=width)
 
-    if index == 0:
-        rect((17, 20, 47, 46))
-        line([(17, 28), (47, 28)], accent)
-        line([(24, 16), (24, 23)])
-        line([(40, 16), (40, 23)])
-        line([(26, 37), (30, 41), (38, 33)], accent, 3)
-    elif index == 1:
-        cup()
-        line([(28, 23), (26, 20), (28, 16)], accent)
-        line([(35, 23), (33, 20), (35, 16)], accent)
-    elif index == 2:
-        rect((26, 15, 38, 37), 6)
-        arc((20, 23, 44, 43), 0, 180, accent)
-        line([(20, 27), (20, 33)], accent)
-        line([(44, 27), (44, 33)], accent)
-        line([(32, 43), (32, 49)])
-        line([(25, 49), (39, 49)])
-    elif index == 3:
-        line([(24, 23), (15, 32), (24, 41)])
-        line([(40, 23), (49, 32), (40, 41)])
-        line([(36, 19), (28, 45)], accent)
-    elif index == 4:
-        arc((18, 17, 46, 45), 180, 360)
-        line([(18, 31), (18, 43)])
-        line([(46, 31), (46, 43)])
-        rect((15, 31, 22, 43), 3, accent)
-        rect((42, 31, 49, 43), 3, accent)
-        line([(27, 49), (32, 44), (37, 49)], accent)
-    elif index == 5:
-        cup()
-        line([(32, 29), (32, 20)], accent)
-        line([(32, 23), (25, 22), (23, 17), (29, 17), (32, 23)], accent)
-        line([(32, 23), (39, 22), (41, 17), (35, 17), (32, 23)], accent)
-    elif index == 6:
-        line([(32, 14), (31, 24), (23, 20), (17, 34), (19, 43), (26, 49),
-              (38, 49), (45, 43), (47, 34), (42, 24), (39, 32), (32, 14)])
-        arc((25, 34, 39, 47), 0, 360, accent)
-        line([(35, 35), (29, 45)], accent)
-    elif index == 7:
-        line([(32, 14), (47, 21), (44, 39), (39, 47), (32, 51), (25, 47),
-              (20, 39), (17, 21), (32, 14)])
-        arc((25, 25, 39, 42), 0, 360, accent)
-        line([(35, 26), (29, 40)], accent)
-    elif index == 8:
-        line([(32, 15), (37, 25), (48, 27), (40, 35), (42, 47), (32, 41),
-              (22, 47), (24, 35), (16, 27), (27, 25), (32, 15)], accent)
-        line([(32, 26), (32, 35)])
-        line([(30, 35), (34, 35)])
+    def paint(color, *points):
+        shape(color, *points, stroke=None, width=0)
+
+    if aid == "lenda_do_cafe":  # First anniversary cake
+        shape(GOLD, *star(32, 14, 9))
+        line((32, 22), (32, 29), width=4)
+        shape(GOLD, (12, 30), (52, 30), (52, 53), (12, 53))
+        paint(ORANGE, (13, 39), (51, 39), (51, 46), (13, 46))
+        shape(CREAM, (10, 32), (10, 25, 18, 25), (46, 25), (54, 25, 54, 32),
+              (54, 36), (54, 43, 47, 40), (42, 34, 38, 39), (32, 46, 26, 39),
+              (22, 34, 17, 40), (10, 43, 10, 36))
+        shape(ROSE, (7, 51), (57, 51), (53, 57), (11, 57))
+        line((17, 30), (23, 30), color="#F3BA80")
+    elif aid == "cafeinado":  # Chat, not a second coffee cup
+        shape(MINT, (7, 25), (7, 11, 22, 11), (42, 11), (57, 11, 57, 25),
+              (57, 34), (57, 47, 43, 47), (31, 47), (17, 57), (18, 47),
+              (7, 44, 7, 34))
+        paint(TEAL, (9, 33), (14, 41, 28, 41), (43, 41), (54, 41, 55, 31),
+              (56, 46, 42, 45.5), (30, 45.5), (19, 53), (20, 45.5), (9, 43, 9, 33))
+        line((14, 23), (15, 17, 22, 17), color=CREAM)
+        shape(GOLD, (34, 7), (20, 31), (31, 31), (26, 46), (46, 22), (35, 22), (42, 7))
+    elif aid == "voz_do_cafe":
+        line((32, 45), (32, 54), width=8)
+        shape(GOLD, (20, 57), (22, 51), (42, 51), (44, 57))
+        shape(BLUE, (20, 18), (20, 6, 32, 6), (44, 6, 44, 18),
+              (44, 28), (44, 40, 32, 40), (20, 40, 20, 28))
+        paint("#4586D8", (22, 30), (40, 35, 40, 12), (44, 18, 42, 30), (39, 44, 22, 35))
+        line((27, 13), (35, 13), color=CREAM, width=2.5)
+        for y in (20, 26):
+            line((21, y), (27, y))
+            line((37, y), (43, y))
+        arm = [(13, 27), (13, 46, 32, 46), (51, 46, 51, 27)]
+        line(*arm, width=8)
+        line(*arm, color=GOLD, width=3)
+    elif aid == "criador_da_hatsu":
+        shape(VIOLET, (10, 48), (10, 17), (10, 11, 16, 11),
+              (48, 11), (54, 11, 54, 17), (54, 48))
+        shape("#443665", (16, 17), (48, 17), (48, 42), (16, 42), width=2)
+        line((25, 25), (20, 30), (25, 35), color=CREAM)
+        line((39, 25), (44, 30), (39, 35), color=CREAM)
+        line((34, 23), (30, 37), color=MINT)
+        shape("#E4D4FF", (6, 47), (58, 47), (55, 54, 50, 54), (14, 54), (9, 54, 6, 47))
+        line((28, 48), (36, 48))
+    elif aid == "maratonista":
+        arch = [(11, 39), (9, 10, 32, 10), (55, 10, 53, 39)]
+        line(*arch, width=10)
+        line(*arch, color=ROSE, width=4)
+        for sign in (-1, 1):
+            x = 32 + sign * 17
+            s = sign
+            shape(GOLD, (x, 29), (x+9*s, 30), (x+10*s, 49), (x, 51))
+            shape(ROSE, (x-5*s, 31), (x-5*s, 26, x+3*s, 28), (x+6*s, 30, x+6*s, 36),
+                  (x+6*s, 50), (x+6*s, 55, x, 55), (x-5*s, 55, x-5*s, 50))
+            line((x+2*s, 34), (x+2*s, 40), color=CREAM, width=2)
+        for x, h in ((26, 4), (32, 10), (38, 6)):
+            line((x, 40-h), (x, 40+h), width=6)
+            line((x, 40-h), (x, 40+h), color=GOLD, width=2.5)
+    elif aid == "primeiro_gole":
+        for x, y in ((21, 10), (32, 6)):
+            steam = [(x, 19), (x+5, 16, x+1, 13), (x-2, y+2, x+1, y)]
+            line(*steam, width=6)
+            line(*steam, color=CREAM, width=2.5)
+        shape(GOLD, (43, 26), (60, 22, 57, 36), (55, 45, 42, 44), (42, 38), (51, 39, 51, 33),
+              (51, 30, 43, 32))
+        shape(CREAM, (10, 26), (10, 54, 29, 54), (47, 54, 47, 26))
+        paint("#E7AC7D", (13, 34), (23, 51, 45, 35), (42, 52, 28, 52), (16, 51, 13, 34))
+        shape("#935035", (10, 26), (10, 20, 28, 20), (47, 20, 47, 26), (47, 31, 28, 31),
+              (10, 31, 10, 26), width=2.5)
+        line((19, 25), (24, 24), color=CREAM, width=2)
+        shape(ROSE, (28, 37), (20, 30, 21, 40), (22, 43, 28, 47),
+              (34, 43, 35, 40), (36, 30, 28, 37), width=2)
+        shape(MINT, (7, 51), (53, 51), (49, 57, 43, 57), (17, 57), (11, 57, 7, 51))
+    elif aid == "presenca_marcante":
+        shape(CREAM, (9, 21), (55, 21), (55, 50), (55, 56, 49, 56),
+              (15, 56), (9, 56, 9, 50))
+        shape(ROSE, (9, 26), (9, 18), (9, 12, 15, 12), (49, 12), (55, 12, 55, 18), (55, 26))
+        for x in (21, 43):
+            line((x, 8), (x, 17), width=8)
+            line((x, 8), (x, 17), color=GOLD)
+        line((25, 34), (40, 34), (31, 49), width=5)
+    elif aid == "alma_da_guilda":
+        shape(GOLD, (32, 6), (44, 13), (55, 15), (54, 46, 32, 58), (10, 46, 9, 15), (20, 13))
+        shape(TEAL, (32, 14), (48, 20), (46, 40, 32, 50), (18, 40, 16, 20), width=2.5)
+        paint(MINT, (32, 16), (32, 48), (19, 39, 17.5, 21))
+        shape(CREAM, (32, 19), (36, 28), (43, 30), (36, 34), (32, 43), (28, 34), (21, 30),
+              (28, 28), width=2)
+    elif aid == "campeao_de_eventos":
+        for x, side in ((19, -1), (45, 1)):
+            handle = [(x, 17), (x+10*side, 17), (x+10*side, 32, x, 32)]
+            line(*handle, width=8)
+            line(*handle, color=ORANGE)
+        shape(GOLD, (28, 37), (36, 37), (36, 46), (43, 49), (21, 49), (28, 46))
+        shape(GOLD, (15, 10), (49, 10), (49, 40, 32, 40), (15, 40, 15, 10))
+        paint(ORANGE, (18, 21), (31, 43, 47, 16), (45, 38, 32, 38), (22, 38, 18, 21))
+        shape(CREAM, *star(32, 23, 9), width=2)
+        shape("#986042", (18, 49), (46, 49), (48, 56), (16, 56))
+        line((26, 52.5), (38, 52.5), color=GOLD, width=2.5)
+    elif aid == "apoiador_do_cafe":
+        shape(ROSE, (32, 19), (19, 3, 8, 19), (0, 32, 32, 55),
+              (64, 32, 56, 19), (45, 3, 32, 19))
+        paint("#D13865", (14, 36), (35, 51, 56, 23), (56, 34, 32, 53))
+        line((14, 25), (15, 18, 22, 19), color=CREAM, width=3.5)
+        shape(CREAM, (36, 20), (39, 28), (47, 31), (39, 34), (36, 42), (33, 34),
+              (25, 31), (33, 28), width=2)
     else:
-        line([(32, 47), (18, 34), (16, 28), (18, 22), (24, 19), (29, 20),
-              (32, 24), (35, 20), (40, 19), (46, 22), (48, 28), (46, 34), (32, 47)], accent)
-        line([(25, 31), (25, 36), (28, 39), (34, 39), (37, 36), (37, 31), (25, 31)])
-        arc((34, 31, 42, 37), 270, 450)
+        raise ValueError(aid)
     return shapes
 
 
-def build_badge(index):
-    # A single geometry list drives both exported formats; Pillow is build/runtime's existing dependency.
-    shapes = geometry(index)
-    scale = 6
-    image = Image.new("RGBA", (64 * scale, 64 * scale))
+def flatten(points):
+    """Sample the SVG quadratic curves for Pillow."""
+    x, y = points[0]
+    yield x, y
+    for segment in points[1:]:
+        if len(segment) == 4:
+            cx, cy, ex, ey = segment
+            for i in range(1, 24):
+                t = i / 24
+                u = 1 - t
+                yield (u*u*x + 2*u*t*cx + t*t*ex, u*u*y + 2*u*t*cy + t*t*ey)
+        x, y = segment[-2:]
+        yield x, y
+
+
+def build_badge(aid):
+    shapes = geometry(aid)
+    image = Image.new("RGBA", (64 * SCALE, 64 * SCALE))
     draw = ImageDraw.Draw(image)
-    svg = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">']
-
-    def box(value):
-        return tuple(round(x * scale) for x in value)
-
-    for item in shapes:
-        kind = item[0]
-        if kind in {"ellipse", "rect"}:
-            bounds = item[1]
-            radius, fill, stroke, width = (0, *item[2:]) if kind == "ellipse" else item[2:]
-            if kind == "ellipse":
-                draw.ellipse(box(bounds), fill=fill, outline=stroke, width=max(1, round(width * scale)))
-                tag = f'<ellipse cx="{(bounds[0]+bounds[2])/2}" cy="{(bounds[1]+bounds[3])/2}" rx="{(bounds[2]-bounds[0])/2}" ry="{(bounds[3]-bounds[1])/2}"'
-            else:
-                draw.rounded_rectangle(box(bounds), radius=round(radius * scale), fill=fill, outline=stroke, width=round(width * scale))
-                tag = f'<rect x="{bounds[0]}" y="{bounds[1]}" width="{bounds[2]-bounds[0]}" height="{bounds[3]-bounds[1]}" rx="{radius}"'
-            svg.append(tag + f' fill="{fill or "none"}" stroke="{stroke or "none"}" stroke-width="{width}"/>')
-            continue
-        if kind == "line":
-            points, color, width = item[1:]
-        else:
-            bounds, start, end, color, width = item[1:]
-            cx, cy = (bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2
-            rx, ry = (bounds[2] - bounds[0]) / 2, (bounds[3] - bounds[1]) / 2
-            points = [(cx + rx * math.cos(math.radians(angle)), cy + ry * math.sin(math.radians(angle)))
-                      for angle in range(start, end + 1, 3)]
-        draw.line([(round(x * scale), round(y * scale)) for x, y in points], fill=color,
-                  width=round(width * scale), joint="curve")
-        for x, y in (points[0], points[-1]):
-            r = width * scale / 2
-            draw.ellipse((round(x*scale-r), round(y*scale-r), round(x*scale+r), round(y*scale+r)), fill=color)
-        coords = " ".join(f"{x:.2f},{y:.2f}" for x, y in points)
-        svg.append(f'<polyline points="{coords}" stroke="{color}" stroke-width="{width}" stroke-linecap="round" stroke-linejoin="round"/>')
+    svg = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" '
+           'stroke-linecap="round" stroke-linejoin="round">']
+    # A common cream keyline follows each silhouette instead of a circular plate.
+    for outline in (True, False):
+        for points, fill, stroke, width in shapes:
+            if outline:
+                if not stroke:
+                    continue
+                stroke, width = CREAM, width + 4
+                fill = CREAM if fill else None
+            commands = [("M" if i == 0 else "L" if len(p) == 2 else "Q")
+                        + " ".join(f"{n:.3g}" for n in p) for i, p in enumerate(points)]
+            path = " ".join(commands) + (" Z" if fill else "")
+            svg.append(f'  <path d="{path}" fill="{fill or "none"}" '
+                       f'stroke="{stroke or "none"}" stroke-width="{width}"/>')
+            coords = [(round(x*SCALE), round(y*SCALE)) for x, y in flatten(points)]
+            if fill:
+                draw.polygon(coords, fill)
+                coords.append(coords[0])
+            if stroke:
+                draw.line(coords, stroke, round(width*SCALE), joint="curve")
+                r = round(width*SCALE/2)
+                for x, y in (coords[0], coords[-1]):
+                    draw.ellipse((x-r, y-r, x+r, y+r), stroke)
     svg.append("</svg>")
     return "\n".join(svg) + "\n", image.resize((256, 256), Image.Resampling.LANCZOS)
 
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    for index, name in enumerate(IDS):
-        svg, image = build_badge(index)
-        (OUT / f"{name}.svg").write_text(svg, encoding="utf-8")
-        image.save(OUT / f"{name}.png", optimize=True)
+    for aid in IDS:
+        svg, image = build_badge(aid)
+        (OUT / f"{aid}.svg").write_text(svg, encoding="utf-8", newline="\n")
+        image.save(OUT / f"{aid}.png", optimize=True)
     print(f"Built {len(IDS)} SVG/PNG badge pairs in {OUT}")
 
+
+IDS = ("lenda_do_cafe", "cafeinado", "voz_do_cafe", "criador_da_hatsu", "maratonista",
+       "primeiro_gole", "presenca_marcante", "alma_da_guilda", "campeao_de_eventos", "apoiador_do_cafe")
 
 if __name__ == "__main__":
     main()

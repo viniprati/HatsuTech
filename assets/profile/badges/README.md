@@ -1,16 +1,29 @@
 # Insígnias do perfil
 
-As dez insígnias são desenhos originais em uma grade de 64 px com espessura de
-traço consistente, margem de segurança e duas cores. Mantêm sua identidade em
-32–48 px: calendário, xícara, microfone, código, fone, broto, chama, escudo,
-estrela e coração. Sem medalhas metálicas, pedras ou efeitos de brilho.
+Cada insígnia tem um contorno marfim próprio, traços escuros e áreas de cor
+inspiradas em pins esmaltados. O desenho base representa a insígnia desbloqueada.
+O renderer troca as cores por tons de cinza e acrescenta um cadeado para as
+bloqueadas. Uma estrela dourada identifica os destaques no cartão e na coleção.
+O texto da coleção distingue a ausência de dados do progresso zero.
 
-`scripts/build_profile_assets.py` é a fonte das geometrias compartilhadas. Execute
-`python scripts/build_profile_assets.py` para reconstruir os dez SVGs e seus PNGs
-transparentes de 256 px. O renderer usa os PNGs empacotados, sem instalar um motor
-SVG na hospedagem. Não há arquivos privados de usuários nestes assets.
+| Insígnia | Símbolo | Referência |
+| --- | --- | --- |
+| Lenda do Café | Bolo de aniversário | Um ano no servidor |
+| Cafeinado | Balão de conversa com raio | Pontos no ranking de chat |
+| Voz do Café | Microfone | Horas de voz |
+| Criador da Hatsu | Computador com código | Conta do criador |
+| Maratonista | Fone com onda sonora | Mil horas no ranking de voz |
+| Primeiro Gole | Xícara de café | Primeira participação |
+| Presença Marcante | Calendário com o número 7 | Sete dias de atividade |
+| Alma da Guilda | Brasão | XP pessoal na guilda |
+| Campeão de Eventos | Troféu | Vitória em evento |
+| Apoiador do Café | Coração | Apoio ativo ao servidor |
 
-O perfil usa as fontes Montserrat Regular e SemiBold, incluídas em
-`../fonts/` com a licença SIL Open Font License original (`OFL.txt`). Esses
-arquivos de terceiros mantêm sua própria licença; os desenhos originais seguem
-a licença do projeto.
+Edite as geometrias de 64 unidades em `scripts/build_profile_assets.py`.
+Execute `python scripts/build_profile_assets.py` para reconstruir os dez SVGs e
+seus PNGs transparentes de 256 px. Os dois formatos usam os mesmos caminhos.
+O bot usa os PNGs empacotados, sem motor SVG na hospedagem.
+
+As fontes Montserrat Regular e SemiBold em `../fonts/` mantêm a licença SIL
+Open Font License original (`OFL.txt`). Os desenhos originais seguem a licença
+do projeto.
