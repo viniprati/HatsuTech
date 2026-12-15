@@ -9,14 +9,18 @@ continuam privadas mesmo quando o membro compartilha o cartão.
 
 ## Personalização
 
-- Em `tema`, escolha Café, Sakura ou Meia-noite.
+- Em `tema`, escolha Café, Sakura ou Meia-noite. Nos três temas, a guilda e o VIP
+  aparecem abaixo do nome, ao lado do avatar. A bio ocupa a largura do cartão
+  e a data de ingresso aparece no rodapé.
 - Em `sobre`, escreva até 100 caracteres. Um espaço limpa a descrição salva.
 - **Ver conquistas** abre as dez insígnias em uma mensagem com rolagem.
   As metas pendentes aparecem primeiro. Depois vêm as desbloqueadas, começando
   pelos destaques, e as que estão sem dados. A lista mostra os requisitos e o
   estado em texto, inclusive quando não é possível anexar as miniaturas.
-  Metas numéricas mostram quanto já foi atingido. As horas são arredondadas
-  para baixo em décimos para não antecipar um desbloqueio.
+  Metas numéricas pendentes mostram o progresso em negrito. As horas são
+  arredondadas para baixo em décimos para não antecipar um desbloqueio.
+  "Dados indisponíveis" indica que não há contagem confiável para a meta.
+  A mesma moldura dourada identifica os destaques na lista e no cartão.
 - **Destacar insígnias** abre um formulário com a seleção atual. Escolha até
   três insígnias desbloqueadas e envie para salvar. Desmarque todas e envie para
   remover os destaques. Fechar sem enviar mantém a seleção. A confirmação é

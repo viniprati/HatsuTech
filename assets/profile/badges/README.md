@@ -3,7 +3,9 @@
 Cada insígnia tem um contorno marfim próprio, traços escuros e áreas de cor
 inspiradas em pins esmaltados. O desenho base representa a insígnia desbloqueada.
 O renderer troca as cores por tons de cinza e acrescenta um cadeado para as
-bloqueadas. Uma estrela dourada identifica os destaques no cartão e na coleção.
+bloqueadas. Uma moldura dourada envolve cada destaque no cartão e na coleção.
+O tamanho do símbolo dentro do aro varia conforme a silhueta para manter
+uma margem visível, inclusive no computador e na xícara.
 O texto da coleção distingue a ausência de dados do progresso zero.
 
 | Insígnia | Símbolo | Referência |

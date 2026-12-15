@@ -11,7 +11,9 @@ from uuid import uuid4
 import discord
 
 from utils import is_allowed_guild
-from ..profile_renderer import BADGE_SPECS, _number, _progress, badge_png, format_hours, profile_description
+from ..profile_renderer import (
+    BADGE_SPECS, MAX_AVATAR_BYTES, _number, _progress, badge_png, format_hours, profile_description,
+)
 from ..profile_service import member_facts
 
 log = logging.getLogger(__name__)
@@ -31,7 +33,7 @@ def badge_status(badge, featured):
         return "locked", "Bloqueada"
     current = badge["current"]
     value = format_hours(current) if kind == "voice_hours" else _number(math.floor(current))
-    return "locked", f"Bloqueada · {value} de {_number(badge['target'])} {UNITS[kind]}"
+    return "locked", f"**{value} de {_number(badge['target'])} {UNITS[kind]}** · Bloqueada"
 
 
 def collection_view(profile, artwork):
@@ -58,7 +60,7 @@ def collection_view(profile, artwork):
         for badge in group:
             aid = badge["id"]
             _, status = badge_status(badge, featured)
-            text = f"**{badge['name']}**\n{badge['description']}\n-# {status}"
+            text = f"**{badge['name']}**\n{badge['description']}\n{status}"
             if artwork:
                 thumb = discord.ui.Thumbnail(f"attachment://{aid}.png", description=badge["name"])
                 view.add_item(discord.ui.Section(text, accessory=thumb))
@@ -231,11 +233,11 @@ async def execute(cog, it: discord.Interaction, *, tema=None, sobre=None, public
                 profile.update(settings)
             avatar = None
             try:
-                # Asset comes exclusively from Discord, with a bounded requested size.
+                # Request a still even for animated avatars. The card uses a 324 px crop.
                 avatar = await asyncio.wait_for(
-                    it.user.display_avatar.with_size(256).with_static_format("png").read(), timeout=8,
+                    it.user.display_avatar.with_size(512).with_format("png").read(), timeout=8,
                 )
-                if len(avatar) > 2_000_000:
+                if len(avatar) > MAX_AVATAR_BYTES:
                     avatar = None
             except (discord.Forbidden, discord.NotFound, discord.HTTPException, asyncio.TimeoutError):
                 log.info("profile_avatar_fallback request_id=%s", request_id)

@@ -1,11 +1,11 @@
 import io
 import unittest
 
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageColor, ImageDraw
 
 from cogs.engagement.profile_renderer import (
-    BADGE_SPECS, BADGE_DIR, FONT_DIR, PALETTE, SIZE, _avatar, _fit, _number, _progress,
-    badge_png, format_hours, profile_description, render_profile,
+    BADGE_SPECS, BADGE_DIR, FONT_DIR, PALETTE, SIZE, TEXT, _avatar, _badge_image, _brass_frame,
+    _fit, _number, _progress, _wrap, badge_png, format_hours, profile_description, render_profile,
 )
 from scripts.build_profile_assets import IDS, build_badge
 from scripts.preview_profile import sample_profile
@@ -62,6 +62,36 @@ class ProfileRendererTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             badge_png("../private", "featured")
 
+    def test_featured_silhouettes_do_not_overlap_the_shared_gold_rim(self):
+        frame = _brass_frame()
+        for aid in IDS:
+            with self.subTest(aid=aid):
+                diff = ImageChops.difference(_badge_image(aid, "featured"), frame).convert("RGB")
+                self.assertIsNotNone(diff.getbbox())
+                # The inner edge of the setting is 24 px from each side.
+                ImageDraw.Draw(diff).ellipse((24, 24, 231, 231), fill="black")
+                self.assertIsNone(diff.getbbox())
+
+    def test_stat_labels_and_values_contrast_with_each_panel(self):
+        def luminance(color):
+            rgb = [v / 255 for v in ImageColor.getrgb(color)]
+            r, g, b = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055)**2.4 for v in rgb]
+            return 0.2126*r + 0.7152*g + 0.0722*b
+
+        for theme, colors in PALETTE.items():
+            for ink in (colors["muted"], TEXT):
+                with self.subTest(theme=theme, ink=ink):
+                    ratio = (luminance(ink) + 0.05) / (luminance(colors["panel"]) + 0.05)
+                    self.assertGreaterEqual(ratio, 4.5)
+
+    def test_balanced_bio_preserves_words_and_unbroken_text(self):
+        bio = sample_profile()["bio"]
+        lines = _wrap(bio, 896)
+        self.assertEqual(" ".join(lines), bio)
+        self.assertEqual(len(lines), 2)
+        self.assertLess(abs(len(lines[0]) - len(lines[1])), 10)
+        self.assertEqual("".join(_wrap("W" * 100, 896)), "W" * 100)
+
     def test_all_themes_fit_long_bios_and_keep_the_same_composition(self):
         cards = []
         for theme in PALETTE:
@@ -96,8 +126,10 @@ class ProfileRendererTests(unittest.TestCase):
         self.assertEqual(guest, render_profile(profile))
 
     def test_long_names_fit_actual_pixel_width(self):
-        text, font = _fit("W" * 64, 42, 575, True)
-        self.assertLessEqual(font.getlength(text), 575)
+        text, font = _fit("W" * 64, 100, 535, True, min_size=52)
+        self.assertLessEqual(font.getlength(text), 535)
+        self.assertGreaterEqual(font.size, 52)
+        self.assertTrue(text.endswith("…"))
 
     def test_avatar_dimensions_checked_before_decoding(self):
         source = Image.new("RGB", (2100, 2100), "red")

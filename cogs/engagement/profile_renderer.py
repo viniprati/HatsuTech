@@ -19,16 +19,17 @@ BADGE_DIR = ASSETS / "badges"
 FONT_DIR = ASSETS / "fonts"
 BADGE_SPECS = {aid: (name, kind, description) for aid, name, description, _, kind in ACHIEVEMENTS}
 PALETTE = {
-    "cafe": dict(bg="#133634", paper="#FFF0D6", ink="#193936", muted="#C8DECF", accent="#FFCF83", tint="#37665B"),
-    "sakura": dict(bg="#46273F", paper="#FFEAF1", ink="#48253A", muted="#EACFDC", accent="#FFB5C9", tint="#904468"),
-    "midnight": dict(bg="#111E42", paper="#E6EEFF", ink="#172750", muted="#C4D2F0", accent="#99D9FF", tint="#455C99"),
+    "cafe": dict(bg="#103331", panel="#204B46", rule="#47716B", muted="#BEE1D3", accent="#FFD18B"),
+    "sakura": dict(bg="#402139", panel="#60344F", rule="#91617D", muted="#F1D0E1", accent="#FFB4CD"),
+    "midnight": dict(bg="#101D3B", panel="#20345A", rule="#465E86", muted="#CCD9F5", accent="#9BD9FF"),
 }
 TEXT = "#FFF9EF"
-STATS_HEIGHT = 260
-HIGHLIGHTS_HEIGHT = 246
-SIZE = (1000, 574 + STATS_HEIGHT + HIGHLIGHTS_HEIGHT)
-BIO_LINE = 43
-AVATAR_SIZE = (260, 260)
+STATS_HEIGHT = 298
+HIGHLIGHTS_HEIGHT = 350
+SIZE = (1000, 563 + STATS_HEIGHT + HIGHLIGHTS_HEIGHT)
+BIO_SIZE = 39
+BIO_LINE = 53
+AVATAR_SIZE = (324, 324)
 MAX_AVATAR_BYTES = 2_000_000
 MAX_AVATAR_PIXELS = 4_000_000
 
@@ -43,12 +44,11 @@ def _safe(value, limit=100):
     return "".join(c for c in str(value or "") if unicodedata.category(c) not in {"Cc", "Cf", "Cs"})[:limit].strip()
 
 
-def _fit(text, size, width, bold=False):
+def _fit(text, size, width, bold=False, *, min_size=32):
     text = _safe(text, 200)
     font = _font(size, bold)
     # Keep long display names legible instead of shrinking a whole line to a few pixels.
-    minimum = min(size, 32)
-    while size > minimum and font.getlength(text) > width:
+    while size > min_size and font.getlength(text) > width:
         size -= 1
         font = _font(size, bold)
     if font.getlength(text) > width:
@@ -63,9 +63,9 @@ def _text(draw, xy, text, size, fill=TEXT, width=900, bold=False, anchor="lm"):
     draw.text(xy, text, fill=fill, font=font, anchor=anchor)
 
 
-def _wrap(text, width, size=34):
+def _wrap(text, width, size=BIO_SIZE):
     font = _font(size)
-    remaining = " ".join(_safe(text).split())
+    remaining = bio = " ".join(_safe(text).split())
     lines = []
     while remaining:
         end = len(remaining)
@@ -77,6 +77,16 @@ def _wrap(text, width, size=34):
                 end = space
         lines.append(remaining[:end].rstrip())
         remaining = remaining[end:].lstrip()
+    # Balance the last two lines when a short closing phrase would be isolated.
+    if len(lines) >= 2 and bio.endswith(" ".join(lines[-2:])):
+        words = lines[-2].split() + lines[-1].split()
+        best = abs(font.getlength(lines[-2]) - font.getlength(lines[-1]))
+        for split in range(1, len(words)):
+            left, right = " ".join(words[:split]), " ".join(words[split:])
+            a, b = font.getlength(left), font.getlength(right)
+            if max(a, b) <= width and abs(a - b) < best:
+                lines[-2:] = [left, right]
+                best = abs(a - b)
     return lines
 
 
@@ -110,6 +120,21 @@ def format_hours(hours):
     return _number(math.floor(hours * 10) / 10, decimals=1).removesuffix(",0")
 
 
+@lru_cache(maxsize=1)
+def _brass_frame():
+    """An outer enamel setting shared by the card and Discord thumbnails."""
+    frame = Image.new("RGBA", (256, 256))
+    draw = ImageDraw.Draw(frame)
+    draw.ellipse((2, 2, 253, 253), fill="#A66332", outline="#FFE299", width=3)
+    draw.ellipse((6, 6, 249, 249), fill="#F6BA5E")
+    for start in (112, 292):
+        draw.arc((6, 6, 249, 249), start, start+50, fill="#FFE498", width=11)
+        draw.arc((6, 6, 249, 249), start+21, start+31, fill="#FFF9CB", width=11)
+    draw.ellipse((16, 16, 239, 239), fill="#302537", outline="#75432F", width=4)
+    draw.ellipse((22, 22, 233, 233), outline="#F9C973", width=2)
+    return frame
+
+
 @lru_cache(maxsize=30)
 def _badge_image(aid, state):
     if aid not in BADGE_SPECS:
@@ -118,20 +143,26 @@ def _badge_image(aid, state):
         icon = source.convert("RGBA")
     if state == "locked":
         alpha = icon.getchannel("A")
-        icon = ImageOps.colorize(ImageOps.grayscale(icon), "#243040", "#B6C2CE").convert("RGBA")
+        icon = ImageOps.colorize(ImageOps.grayscale(icon), "#253143", "#C9D3E1").convert("RGBA")
         icon.putalpha(alpha)
+        pin = icon.resize((224, 224), Image.Resampling.LANCZOS)
+        icon = Image.new("RGBA", (256, 256))
+        icon.alpha_composite(pin)
         draw = ImageDraw.Draw(icon)
-        draw.rounded_rectangle((175, 152, 225, 221), 24, outline="#192332", width=23)
-        draw.rounded_rectangle((175, 152, 225, 221), 24, outline=TEXT, width=11)
-        draw.rounded_rectangle((155, 182, 245, 250), 14, fill=TEXT, outline="#192332", width=9)
-        draw.ellipse((191, 205, 209, 223), fill="#192332")
-        draw.line((200, 211, 200, 230), fill="#192332", width=9)
+        draw.ellipse((152, 152, 252, 252), fill="#202838", outline="#B8C8DD", width=5)
+        draw.rounded_rectangle((183, 171, 221, 219), 18, outline=TEXT, width=9)
+        draw.rounded_rectangle((174, 195, 230, 233), 8, fill=TEXT)
+        draw.ellipse((195, 204, 209, 218), fill="#202838")
+        draw.line((202, 213, 202, 224), fill="#202838", width=6)
     elif state == "featured":
-        draw = ImageDraw.Draw(icon)
-        points = [(201 + math.sin(i * math.pi / 5) * (51 if i % 2 == 0 else 26),
-                   201 - math.cos(i * math.pi / 5) * (51 if i % 2 == 0 else 26)) for i in range(10)]
-        draw.polygon(points, fill="#FFD450")
-        draw.line(points + [points[0]], fill="#352536", width=10, joint="curve")
+        # Wide bases and square corners need extra clearance inside a round rim.
+        side = {
+            "lenda_do_cafe": 170, "maratonista": 172, "primeiro_gole": 172,
+            "presenca_marcante": 176, "criador_da_hatsu": 186, "campeao_de_eventos": 184,
+        }.get(aid, 196)
+        pin = icon.resize((side, side), Image.Resampling.LANCZOS)
+        icon = _brass_frame().copy()
+        icon.alpha_composite(pin, ((256-side)//2, (256-side)//2))
     return icon
 
 
@@ -199,7 +230,9 @@ def _awards(profile):
 def profile_description(profile):
     """Plain attachment description, with the same visibility and fields as the card."""
     count, featured = _awards(profile)
-    names = ", ".join(BADGE_SPECS[aid][0] for aid in featured) or "nenhum"
+    names = ", ".join(BADGE_SPECS[aid][0] for aid in featured)
+    if not names:
+        names = "nenhuma insígnia" if profile.get("data_available", True) else "dados parciais"
     stats = ". ".join(f"{label} {value}" for label, value in _stats(profile))
     return _safe(
         f"{profile.get('display_name', 'Membro')} (@{profile.get('username', '')}). "
@@ -209,45 +242,70 @@ def profile_description(profile):
     )
 
 
+@lru_cache(maxsize=3)
+def _circle_mask(diameter):
+    size = diameter * 4
+    mask = Image.new("L", (size, size))
+    ImageDraw.Draw(mask).ellipse((0, 0, size-1, size-1), fill=255)
+    return mask.resize((diameter, diameter), Image.Resampling.LANCZOS)
+
+
+@lru_cache(maxsize=1)
+def _affiliation_masks():
+    """Small marks need smooth edges both in chat and at full resolution."""
+    shield = Image.new("L", (176, 168))
+    draw = ImageDraw.Draw(shield)
+    draw.polygon([(20, 32), (88, 8), (156, 32), (148, 104), (88, 156), (28, 104)], fill=255)
+    draw.line([(56, 64), (88, 96), (120, 64)], fill=0, width=16, joint="curve")
+    crown = Image.new("L", shield.size)
+    draw = ImageDraw.Draw(crown)
+    draw.polygon([(8, 40), (52, 72), (88, 20), (124, 72), (168, 40), (152, 120), (24, 120)], fill=255)
+    draw.line((28, 144, 148, 144), fill=255, width=16)
+    return tuple(mark.resize((44, 42), Image.Resampling.LANCZOS) for mark in (shield, crown))
+
+
 def _identity(image, draw, profile, avatar_bytes, colors, lines):
     bg, accent, muted = colors["bg"], colors["accent"], colors["muted"]
-    # Ribbon on the illustrated shopfront. Keep the coffee sign on the right unobstructed.
-    server, font = _fit(profile.get("server_name") or "Animes Café", 39, 522, True)
-    end = round(font.getlength(server)) + 104
-    draw.polygon([(0, 34), (end, 34), (end-23, 76), (end, 118), (0, 118)], fill=bg)
-    draw.text((46, 75), server, font=font, fill=TEXT, anchor="lm")
-    avatar = _avatar(avatar_bytes, accent)
-    mask = Image.new("L", (1040, 1040))
-    ImageDraw.Draw(mask).ellipse((0, 0, 1039, 1039), fill=255)
-    draw.ellipse((40, 145, 328, 433), fill=bg)
-    draw.ellipse((49, 154, 319, 424), fill=accent)
-    image.paste(avatar, (54, 159), mask.resize(AVATAR_SIZE, Image.Resampling.LANCZOS))
+    # The ribbon ends before the hanging coffee sign on all three shopfronts.
+    server, font = _fit(profile.get("server_name") or "Animes Café", 37, 522, True)
+    end = round(font.getlength(server)) + 96
+    draw.polygon([(0, 32), (end, 32), (end-21, 70), (end, 108), (0, 108)], fill=bg)
+    draw.text((44, 69), server, font=font, fill=TEXT, anchor="lm")
 
-    _text(draw, (360, 312), profile.get("display_name") or "Membro", 78, width=590, bold=True)
+    image.paste(bg, (32, 169, 392, 529), _circle_mask(360))
+    image.paste(accent, (42, 179, 382, 519), _circle_mask(340))
+    image.paste(_avatar(avatar_bytes, accent), (50, 187), _circle_mask(AVATAR_SIZE[0]))
+
+    name, font = _fit(profile.get("display_name") or "Membro", 100, 535, True, min_size=52)
+    draw.text((419, 317), name, fill=TEXT, font=font, anchor="lm")
     username = _safe(profile.get("username"), 64).lstrip("@")
     if username:
-        _text(draw, (362, 380), "@" + username, 36, muted, 580)
-    team = _safe(profile.get("guild_name")) or "Sem guilda"
-    draw.polygon([(363, 424), (381, 419), (399, 424), (397, 443),
-                  (381, 456), (365, 443)], fill=accent)
-    draw.line([(373, 433), (381, 441), (389, 433)], fill=bg, width=4)
-    _text(draw, (411, 436), team, 40, accent, 538, True)
+        _text(draw, (422, 393), "@" + username, 38, muted, 528)
 
-    joined = profile.get("joined_label")
-    date = f"Membro desde {joined}" if joined and joined != "Data indisponível" else "Ingresso indisponível"
-    _text(draw, (54, 513), date, 34, muted, 570)
-    _text(draw, (946, 513), profile.get("vip_label") or "Sem VIP", 34, accent, 312, True, "rm")
+    team = _safe(profile.get("guild_name")) or "Sem guilda"
+    vip = profile.get("vip_label") or "Sem VIP"
+    has_team = team not in {"Sem guilda", "Guilda indisponível"}
+    vip_color = muted if vip == "Sem VIP" else accent
+    shield, crown = _affiliation_masks()
+    image.paste(accent if has_team else muted, (419, 435, 463, 477), shield)
+    image.paste(vip_color, (419, 487, 463, 529), crown)
+    _text(draw, (476, 454), team, 38, TEXT if has_team else muted, 478, True)
+    _text(draw, (476, 508), vip, 36, vip_color, 478, True)
+
     for index, line in enumerate(lines):
-        _text(draw, (54, 574 + BIO_LINE*index), line, 34, width=892)
+        _text(draw, (52, 588 + BIO_LINE*index), line, BIO_SIZE, width=896)
 
 
 def _statistics(draw, y, colors, profile):
-    draw.rectangle((0, y, SIZE[0]-1, y+STATS_HEIGHT-1), fill=colors["paper"])
-    draw.line((500, y+35, 500, y+225), fill=colors["tint"], width=2)
+    draw.rounded_rectangle((42, y, 958, y+STATS_HEIGHT), radius=32, fill=colors["panel"])
+    draw.line((500, y+28, 500, y+STATS_HEIGHT-28), fill=colors["rule"], width=2)
+    middle = y + STATS_HEIGHT // 2
+    for start, end in ((84, 459), (541, 916)):
+        draw.line((start, middle, end, middle), fill=colors["rule"], width=2)
     for index, (label, value) in enumerate(_stats(profile)):
-        x, top = 250 + (index % 2)*500, y + (index // 2)*120
-        _text(draw, (x, top+46), label, 34, colors["tint"], 424, True, "mm")
-        _text(draw, (x, top+99), value, 52, colors["ink"], 436, True, "mm")
+        x, top = 271 + (index % 2)*458, y + (index // 2)*STATS_HEIGHT//2
+        _text(draw, (x, top+44), label, 36, colors["muted"], 409, True, "mm")
+        _text(draw, (x, top+103), value, 55, TEXT, 414, True, "mm")
 
 
 def _highlights(image, draw, profile, colors):
@@ -255,19 +313,23 @@ def _highlights(image, draw, profile, colors):
     accent, muted = colors["accent"], colors["muted"]
     y = image.height - HIGHLIGHTS_HEIGHT
     title = "Conquistas" if profile.get("data_available", True) else "Confirmadas"
-    _text(draw, (217, y+57), title, 36, muted, 350, True, "mm")
-    _text(draw, (217, y+149), f"{count} de {len(BADGE_SPECS)}", 62, accent, 355, True, "mm")
-    draw.line((432, y+47, 432, y+200), width=2, fill=colors["tint"])
+    _text(draw, (206, y+63), title, 36, muted, 327, True, "mm")
+    _text(draw, (206, y+170), f"{count} de {len(BADGE_SPECS)}", 62, accent, 330, True, "mm")
+    _text(draw, (684, y+63), "Em destaque", 36, muted, 460, True, "mm")
     if featured:
-        _text(draw, (715, y+57), "Em destaque", 36, muted, 440, True, "mm")
         for i, aid in enumerate(featured):
-            icon = _badge_image(aid, "featured").resize((140, 140), Image.Resampling.LANCZOS)
-            image.paste(icon, (645 + (2*i - len(featured) + 1)*82, y+85), icon)
+            pin = _badge_image(aid, "featured").resize((164, 164), Image.Resampling.LANCZOS)
+            x = 684 + (2*i - len(featured) + 1)*92
+            image.paste(pin, (x-82, y+93), pin)
     else:
-        label = "Sem destaques" if count else "Nenhuma insígnia"
-        if not profile.get("data_available", True):
-            label = "Dados parciais"
-        _text(draw, (715, y+123), label, 36, muted, 480, True, "mm")
+        label = "Nenhuma insígnia" if profile.get("data_available", True) else "Dados parciais"
+        _text(draw, (684, y+170), label, 40, muted, 510, True, "mm")
+
+    joined = profile.get("joined_label")
+    date = f"Membro desde {joined}" if joined and joined != "Data indisponível" else "Ingresso indisponível"
+    _text(draw, (500, y+298), date, 34, muted, 574, anchor="mm")
+    for start, end in ((52, 218), (782, 948)):
+        draw.line((start, y+298, end, y+298), fill=colors["rule"], width=2)
 
 
 def render_profile(profile: dict, avatar_bytes: bytes | None = None) -> bytes:
@@ -276,8 +338,9 @@ def render_profile(profile: dict, avatar_bytes: bytes | None = None) -> bytes:
     if theme not in PALETTE:
         theme = "cafe"
     colors = PALETTE[theme]
-    lines = _wrap(profile.get("bio"), 892)
-    image = Image.new("RGB", (SIZE[0], SIZE[1] + BIO_LINE*len(lines)), colors["bg"])
+    lines = _wrap(profile.get("bio"), 896)
+    bio_height = BIO_LINE * len(lines) + 32 if lines else 0
+    image = Image.new("RGB", (SIZE[0], SIZE[1] + bio_height), colors["bg"])
     draw = ImageDraw.Draw(image)
     image.paste(_banner(theme))
     _identity(image, draw, profile, avatar_bytes, colors, lines)

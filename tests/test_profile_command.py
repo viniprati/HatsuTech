@@ -26,7 +26,7 @@ class ProfileCommandTests(unittest.IsolatedAsyncioTestCase):
         self.user.guild = self.guild
         asset = MagicMock()
         asset.read = AsyncMock(return_value=b"avatar")
-        self.user.display_avatar.with_size.return_value.with_static_format.return_value = asset
+        self.user.display_avatar.with_size.return_value.with_format.return_value = asset
         self.it = SimpleNamespace(id=1, user=self.user, guild=self.guild, guild_id=self.guild.id,
             response=SimpleNamespace(send_message=AsyncMock(), send_modal=AsyncMock(), defer=AsyncMock()),
             edit_original_response=AsyncMock(), followup=SimpleNamespace(send=AsyncMock()))
@@ -43,6 +43,9 @@ class ProfileCommandTests(unittest.IsolatedAsyncioTestCase):
         payload = self.it.edit_original_response.call_args.kwargs
         self.assertEqual(payload["attachments"][0].filename, "perfil-animes-cafe.png")
         self.assertFalse(payload["allowed_mentions"].everyone)
+        self.user.display_avatar.with_size.assert_called_once_with(512)
+        self.user.display_avatar.with_size.return_value.with_format.assert_called_once_with("png")
+        self.assertEqual(self.render.call_args.args[1], b"avatar")
         self.assertEqual(self.cog.profiles.read_profile.call_args.args[0]["user_id"], "42")
         self.it.response.defer.reset_mock()
         await command.execute(self.cog, self.it, publico=True)
@@ -76,7 +79,7 @@ class ProfileCommandTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Não consegui salvar", self.it.edit_original_response.call_args.kwargs["content"])
 
     async def test_avatar_failure_uses_fallback_and_outage_is_visible(self):
-        self.user.display_avatar.with_size.return_value.with_static_format.return_value.read.side_effect = asyncio.TimeoutError
+        self.user.display_avatar.with_size.return_value.with_format.return_value.read.side_effect = asyncio.TimeoutError
         self.cog.profiles.read_profile.return_value["data_available"] = False
         await command.execute(self.cog, self.it)
         self.assertIsNone(self.render.call_args.args[1])
@@ -101,6 +104,10 @@ class ProfileCommandTests(unittest.IsolatedAsyncioTestCase):
         self.it.response.defer.assert_awaited_once_with(ephemeral=True, thinking=True)
         self.it.edit_original_response.assert_awaited_once()
         args = self.it.edit_original_response.call_args.kwargs
+        for file in args["attachments"]:
+            aid = file.filename.removesuffix(".png")
+            if aid in panel.profile["featured"]:
+                self.assertEqual(file.fp.getvalue(), profile_renderer.badge_png(aid, "featured"))
         with discord.http.handle_message_parameters(**args) as params:
             data = json.loads(params.multipart[0]["value"])
             self.assertTrue(data["flags"] & (1 << 15))
@@ -128,6 +135,7 @@ class ProfileCommandTests(unittest.IsolatedAsyncioTestCase):
                 self.assertLessEqual(view.content_length(), 4000)
                 text = "\n".join(c.content for c in view.walk_children() if isinstance(c, discord.ui.TextDisplay))
                 self.assertIn(f"{count} de 10", text)
+                self.assertNotIn("-# ", text)
                 self.assertEqual(text.count("Desbloqueada"), count)
                 self.assertEqual("Suas insígnias" in text, count > 0)
                 for badge in panel.profile["achievements"]:
@@ -136,8 +144,8 @@ class ProfileCommandTests(unittest.IsolatedAsyncioTestCase):
                     self.assertIn("0 de 10.000 pontos", text)
                     self.assertIn("0 de 7 dias", text)
                 if case == "partial":
-                    self.assertIn("5 de 7 dias", text)
-                    self.assertIn("770,5 de 1.000 h", text)
+                    self.assertIn("**5 de 7 dias** · Bloqueada", text)
+                    self.assertIn("**770,5 de 1.000 h** · Bloqueada", text)
                     self.assertLess(text.index("Maratonista"), text.index("Presença Marcante"))
                 if case == "full":
                     self.assertNotIn("Para desbloquear", text)
@@ -154,6 +162,8 @@ class ProfileCommandTests(unittest.IsolatedAsyncioTestCase):
         args = self.it.edit_original_response.call_args.kwargs
         self.assertEqual(args["attachments"], [])
         texts = [item.content for item in args["view"].children if isinstance(item, discord.ui.TextDisplay)]
+        self.assertIn("**5 de 7 dias** · Bloqueada", "\n".join(texts))
+        self.assertIn("Dados indisponíveis", "\n".join(texts))
         for badge in panel.profile["achievements"]:
             self.assertTrue(any(badge["description"] in t for t in texts))
 
