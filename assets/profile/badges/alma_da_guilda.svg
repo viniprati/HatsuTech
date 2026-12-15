@@ -1,9 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" stroke-linecap="round" stroke-linejoin="round">
   <path d="M32 6 L44 13 L55 15 Q54 46 32 58 Q10 46 9 15 L20 13 Z" fill="#FFF4D9" stroke="#FFF4D9" stroke-width="7"/>
+  <path d="M16 16 L21 15 L29 10.5" fill="none" stroke="#FFF4D9" stroke-width="6.5"/>
   <path d="M32 14 L48 20 Q46 40 32 50 Q18 40 16 20 Z" fill="#FFF4D9" stroke="#FFF4D9" stroke-width="6.5"/>
   <path d="M32 19 L36 28 L43 30 L36 34 L32 43 L28 34 L21 30 L28 28 Z" fill="#FFF4D9" stroke="#FFF4D9" stroke-width="6"/>
-  <path d="M32 6 L44 13 L55 15 Q54 46 32 58 Q10 46 9 15 L20 13 Z" fill="#FFC450" stroke="#352536" stroke-width="3"/>
-  <path d="M32 14 L48 20 Q46 40 32 50 Q18 40 16 20 Z" fill="#168B8B" stroke="#352536" stroke-width="2.5"/>
-  <path d="M32 16 L32 48 Q19 39 17.5 21 Z" fill="#55D5B6" stroke="none" stroke-width="0"/>
-  <path d="M32 19 L36 28 L43 30 L36 34 L32 43 L28 34 L21 30 L28 28 Z" fill="#FFF4D9" stroke="#352536" stroke-width="2"/>
+  <path d="M32 6 L44 13 L55 15 Q54 46 32 58 Q10 46 9 15 L20 13 Z" fill="#FFCA54" stroke="#302137" stroke-width="3"/>
+  <path d="M32 31 L53 17 Q51 45 32 56 Z" fill="#E97735" stroke="none" stroke-width="0"/>
+  <path d="M16 16 L21 15 L29 10.5" fill="none" stroke="#FFFAEB" stroke-width="2.5"/>
+  <path d="M32 14 L48 20 Q46 40 32 50 Q18 40 16 20 Z" fill="#188587" stroke="#302137" stroke-width="2.5"/>
+  <path d="M32 16 L32 48 Q19 39 17.5 21 Z" fill="#61E2C1" stroke="none" stroke-width="0"/>
+  <path d="M32 19 L36 28 L43 30 L36 34 L32 43 L28 34 L21 30 L28 28 Z" fill="#FFF4D9" stroke="#302137" stroke-width="2"/>
+  <path d="M32 30 L39 30 L35 33 L32 40 Z" fill="#FFCA54" stroke="none" stroke-width="0"/>
 </svg>

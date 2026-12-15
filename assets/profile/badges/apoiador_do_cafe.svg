@@ -2,8 +2,9 @@
   <path d="M32 19 Q19 3 8 19 Q0 32 32 55 Q64 32 56 19 Q45 3 32 19 Z" fill="#FFF4D9" stroke="#FFF4D9" stroke-width="7"/>
   <path d="M14 25 Q15 18 22 19" fill="none" stroke="#FFF4D9" stroke-width="7.5"/>
   <path d="M36 20 L39 28 L47 31 L39 34 L36 42 L33 34 L25 31 L33 28 Z" fill="#FFF4D9" stroke="#FFF4D9" stroke-width="6"/>
-  <path d="M32 19 Q19 3 8 19 Q0 32 32 55 Q64 32 56 19 Q45 3 32 19 Z" fill="#F96679" stroke="#352536" stroke-width="3"/>
-  <path d="M14 36 Q35 51 56 23 Q56 34 32 53 Z" fill="#D13865" stroke="none" stroke-width="0"/>
-  <path d="M14 25 Q15 18 22 19" fill="none" stroke="#FFF4D9" stroke-width="3.5"/>
-  <path d="M36 20 L39 28 L47 31 L39 34 L36 42 L33 34 L25 31 L33 28 Z" fill="#FFF4D9" stroke="#352536" stroke-width="2"/>
+  <path d="M32 19 Q19 3 8 19 Q0 32 32 55 Q64 32 56 19 Q45 3 32 19 Z" fill="#FF7382" stroke="#302137" stroke-width="3"/>
+  <path d="M14 36 Q35 51 56 23 Q56 34 32 53 Z" fill="#CD3C61" stroke="none" stroke-width="0"/>
+  <path d="M14 25 Q15 18 22 19" fill="none" stroke="#FFFAEB" stroke-width="3.5"/>
+  <path d="M36 20 L39 28 L47 31 L39 34 L36 42 L33 34 L25 31 L33 28 Z" fill="#FFF4D9" stroke="#302137" stroke-width="2"/>
+  <path d="M36 31 L43 31 L38 33 L36 38 Z" fill="#FFCA54" stroke="none" stroke-width="0"/>
 </svg>

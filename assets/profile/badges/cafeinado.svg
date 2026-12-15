@@ -2,8 +2,10 @@
   <path d="M7 25 Q7 11 22 11 L42 11 Q57 11 57 25 L57 34 Q57 47 43 47 L31 47 L17 57 L18 47 Q7 44 7 34 Z" fill="#FFF4D9" stroke="#FFF4D9" stroke-width="7"/>
   <path d="M14 23 Q15 17 22 17" fill="none" stroke="#FFF4D9" stroke-width="7"/>
   <path d="M34 7 L20 31 L31 31 L26 46 L46 22 L35 22 L42 7 Z" fill="#FFF4D9" stroke="#FFF4D9" stroke-width="7"/>
-  <path d="M7 25 Q7 11 22 11 L42 11 Q57 11 57 25 L57 34 Q57 47 43 47 L31 47 L17 57 L18 47 Q7 44 7 34 Z" fill="#55D5B6" stroke="#352536" stroke-width="3"/>
-  <path d="M9 33 Q14 41 28 41 L43 41 Q54 41 55 31 Q56 46 42 45.5 L30 45.5 L19 53 L20 45.5 Q9 43 9 33 Z" fill="#168B8B" stroke="none" stroke-width="0"/>
+  <path d="M7 25 Q7 11 22 11 L42 11 Q57 11 57 25 L57 34 Q57 47 43 47 L31 47 L17 57 L18 47 Q7 44 7 34 Z" fill="#61E2C1" stroke="#302137" stroke-width="3"/>
+  <path d="M9 33 Q14 41 28 41 L43 41 Q54 41 55 31 Q56 46 42 45.5 L30 45.5 L19 53 L20 45.5 Q9 43 9 33 Z" fill="#188587" stroke="none" stroke-width="0"/>
   <path d="M14 23 Q15 17 22 17" fill="none" stroke="#FFF4D9" stroke-width="3"/>
-  <path d="M34 7 L20 31 L31 31 L26 46 L46 22 L35 22 L42 7 Z" fill="#FFC450" stroke="#352536" stroke-width="3"/>
+  <path d="M34 7 L20 31 L31 31 L26 46 L46 22 L35 22 L42 7 Z" fill="#FFCA54" stroke="#302137" stroke-width="3"/>
+  <path d="M33 29 L42 24 L30 39 Z" fill="#E97735" stroke="none" stroke-width="0"/>
+  <path d="M35 9 L39 9 L26 24 Z" fill="#FFFAEB" stroke="none" stroke-width="0"/>
 </svg>

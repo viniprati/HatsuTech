@@ -7,15 +7,17 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 OUT = Path(__file__).resolve().parents[1] / "assets/profile/badges"
-INK = "#352536"
+INK = "#302137"
 CREAM = "#FFF4D9"
-GOLD = "#FFC450"
-ORANGE = "#F3823A"
-ROSE = "#F96679"
-MINT = "#55D5B6"
-TEAL = "#168B8B"
-BLUE = "#68BDFC"
-VIOLET = "#A28AF8"
+GLINT = "#FFFAEB"
+GOLD = "#FFCA54"
+ORANGE = "#E97735"
+ROSE = "#FF7382"
+RED = "#CD3C61"
+MINT = "#61E2C1"
+TEAL = "#188587"
+BLUE = "#70CCFF"
+VIOLET = "#B09CFF"
 SCALE = 12
 
 
@@ -34,19 +36,24 @@ def geometry(aid):
     def line(*points, color=INK, width=3):
         shape(None, *points, stroke=color, width=width)
 
+    # Interior enamel facets have no stroke, so they never expand the keyline.
     def paint(color, *points):
         shape(color, *points, stroke=None, width=0)
 
     if aid == "lenda_do_cafe":  # First anniversary cake
         shape(GOLD, *star(32, 14, 9))
+        paint(ORANGE, (32, 14), (38, 13), (35, 15), (36, 19), (32, 17))
         line((32, 22), (32, 29), width=4)
         shape(GOLD, (12, 30), (52, 30), (52, 53), (12, 53))
-        paint(ORANGE, (13, 39), (51, 39), (51, 46), (13, 46))
+        paint(ORANGE, (13.5, 39), (50.5, 39), (50.5, 49.5), (42, 49.5), (42, 46), (13.5, 46))
         shape(CREAM, (10, 32), (10, 25, 18, 25), (46, 25), (54, 25, 54, 32),
               (54, 36), (54, 43, 47, 40), (42, 34, 38, 39), (32, 46, 26, 39),
               (22, 34, 17, 40), (10, 43, 10, 36))
         shape(ROSE, (7, 51), (57, 51), (53, 57), (11, 57))
-        line((17, 30), (23, 30), color="#F3BA80")
+        paint("#F5B982", (38, 36.5), (49, 33, 48, 27), (53, 28, 52.5, 36),
+              (52, 42, 47, 38), (44, 35, 38, 36.5))
+        line((16, 32), (18, 29, 24, 30), color="#F6C590", width=2.5)
+        line((15, 54), (25, 54), color=GLINT, width=2)
     elif aid == "cafeinado":  # Chat, not a second coffee cup
         shape(MINT, (7, 25), (7, 11, 22, 11), (42, 11), (57, 11, 57, 25),
               (57, 34), (57, 47, 43, 47), (31, 47), (17, 57), (18, 47),
@@ -55,39 +62,51 @@ def geometry(aid):
               (56, 46, 42, 45.5), (30, 45.5), (19, 53), (20, 45.5), (9, 43, 9, 33))
         line((14, 23), (15, 17, 22, 17), color=CREAM)
         shape(GOLD, (34, 7), (20, 31), (31, 31), (26, 46), (46, 22), (35, 22), (42, 7))
+        paint(ORANGE, (33, 29), (42, 24), (30, 39))
+        paint(GLINT, (35, 9), (39, 9), (26, 24))
     elif aid == "voz_do_cafe":
         line((32, 45), (32, 54), width=8)
         shape(GOLD, (20, 57), (22, 51), (42, 51), (44, 57))
         shape(BLUE, (20, 18), (20, 6, 32, 6), (44, 6, 44, 18),
               (44, 28), (44, 40, 32, 40), (20, 40, 20, 28))
-        paint("#4586D8", (22, 30), (40, 35, 40, 12), (44, 18, 42, 30), (39, 44, 22, 35))
-        line((27, 13), (35, 13), color=CREAM, width=2.5)
+        paint("#487DD4", (22, 30), (40, 35, 40, 12), (44, 18, 42, 30),
+              (41, 38, 32, 38), (24, 38, 22, 30))
+        line((26, 15), (28, 10, 34, 11), color=GLINT, width=2.5)
         for y in (20, 26):
             line((21, y), (27, y))
             line((37, y), (43, y))
         arm = [(13, 27), (13, 46, 32, 46), (51, 46, 51, 27)]
         line(*arm, width=8)
         line(*arm, color=GOLD, width=3)
+        line((13, 27), (13.5, 32), color=GLINT, width=2.5)
+        line((25, 54), (32, 54), color=GLINT, width=2)
     elif aid == "criador_da_hatsu":
         shape(VIOLET, (10, 48), (10, 17), (10, 11, 16, 11),
               (48, 11), (54, 11, 54, 17), (54, 48))
         shape("#443665", (16, 17), (48, 17), (48, 42), (16, 42), width=2)
+        paint("#64518E", (17, 18), (38, 18), (17, 37))
+        paint("#30264F", (47, 24), (47, 41), (30, 41))
+        line((15, 14), (24, 14), color=GLINT, width=2)
         line((25, 25), (20, 30), (25, 35), color=CREAM)
         line((39, 25), (44, 30), (39, 35), color=CREAM)
         line((34, 23), (30, 37), color=MINT)
         shape("#E4D4FF", (6, 47), (58, 47), (55, 54, 50, 54), (14, 54), (9, 54, 6, 47))
+        paint(VIOLET, (34, 52.5), (47, 48.5), (55, 48.5), (54, 52.5, 49, 52.5))
         line((28, 48), (36, 48))
     elif aid == "maratonista":
         arch = [(11, 39), (9, 10, 32, 10), (55, 10, 53, 39)]
         line(*arch, width=10)
         line(*arch, color=ROSE, width=4)
+        line((16, 18), (19, 13, 26, 11), color=GLINT, width=2)
         for sign in (-1, 1):
             x = 32 + sign * 17
             s = sign
             shape(GOLD, (x, 29), (x+9*s, 30), (x+10*s, 49), (x, 51))
             shape(ROSE, (x-5*s, 31), (x-5*s, 26, x+3*s, 28), (x+6*s, 30, x+6*s, 36),
                   (x+6*s, 50), (x+6*s, 55, x, 55), (x-5*s, 55, x-5*s, 50))
-            line((x+2*s, 34), (x+2*s, 40), color=CREAM, width=2)
+            paint(RED, (x-3.5*s, 45), (x+3*s, 47, x+4.5*s, 39),
+                  (x+4.5*s, 49), (x+4.5*s, 54, x, 53.5), (x-3.5*s, 54, x-3.5*s, 50))
+            line((x-1, 34), (x-1, 40), color=GLINT, width=2.5)
         for x, h in ((26, 4), (32, 10), (38, 6)):
             line((x, 40-h), (x, 40+h), width=6)
             line((x, 40-h), (x, 40+h), color=GOLD, width=2.5)
@@ -102,24 +121,33 @@ def geometry(aid):
         paint("#E7AC7D", (13, 34), (23, 51, 45, 35), (42, 52, 28, 52), (16, 51, 13, 34))
         shape("#935035", (10, 26), (10, 20, 28, 20), (47, 20, 47, 26), (47, 31, 28, 31),
               (10, 31, 10, 26), width=2.5)
-        line((19, 25), (24, 24), color=CREAM, width=2)
+        paint("#633034", (31, 29), (40, 28, 40, 23), (53, 28, 31, 29))
+        line((18, 25), (21, 23.5, 25, 24), color=GLINT, width=2)
         shape(ROSE, (28, 37), (20, 30, 21, 40), (22, 43, 28, 47),
               (34, 43, 35, 40), (36, 30, 28, 37), width=2)
         shape(MINT, (7, 51), (53, 51), (49, 57, 43, 57), (17, 57), (11, 57, 7, 51))
+        line((16, 54), (25, 54), color=GLINT, width=2)
     elif aid == "presenca_marcante":
         shape(CREAM, (9, 21), (55, 21), (55, 50), (55, 56, 49, 56),
               (15, 56), (9, 56, 9, 50))
         shape(ROSE, (9, 26), (9, 18), (9, 12, 15, 12), (49, 12), (55, 12, 55, 18), (55, 26))
+        paint(RED, (10.5, 21), (41, 21), (53.5, 21, 53.5, 18), (53.5, 24.5), (10.5, 24.5))
+        paint("#EDB985", (11, 50), (40, 50), (51, 50, 51, 35), (53.5, 27.5),
+              (53.5, 49), (53.5, 54.5, 49, 54.5), (15, 54.5), (11, 54.5, 11, 50))
         for x in (21, 43):
             line((x, 8), (x, 17), width=8)
             line((x, 8), (x, 17), color=GOLD)
+            line((x, 8), (x, 11), color=GLINT, width=2)
         line((25, 34), (40, 34), (31, 49), width=5)
     elif aid == "alma_da_guilda":
         shape(GOLD, (32, 6), (44, 13), (55, 15), (54, 46, 32, 58), (10, 46, 9, 15), (20, 13))
+        paint(ORANGE, (32, 31), (53, 17), (51, 45, 32, 56))
+        line((16, 16), (21, 15), (29, 10.5), color=GLINT, width=2.5)
         shape(TEAL, (32, 14), (48, 20), (46, 40, 32, 50), (18, 40, 16, 20), width=2.5)
         paint(MINT, (32, 16), (32, 48), (19, 39, 17.5, 21))
         shape(CREAM, (32, 19), (36, 28), (43, 30), (36, 34), (32, 43), (28, 34), (21, 30),
               (28, 28), width=2)
+        paint(GOLD, (32, 30), (39, 30), (35, 33), (32, 40))
     elif aid == "campeao_de_eventos":
         for x, side in ((19, -1), (45, 1)):
             handle = [(x, 17), (x+10*side, 17), (x+10*side, 32, x, 32)]
@@ -129,15 +157,18 @@ def geometry(aid):
         shape(GOLD, (15, 10), (49, 10), (49, 40, 32, 40), (15, 40, 15, 10))
         paint(ORANGE, (18, 21), (31, 43, 47, 16), (45, 38, 32, 38), (22, 38, 18, 21))
         shape(CREAM, *star(32, 23, 9), width=2)
+        line((20, 15), (21, 22), color=GLINT, width=2.5)
+        line((25, 13.5), (38, 13.5), color=GLINT, width=2)
         shape("#986042", (18, 49), (46, 49), (48, 56), (16, 56))
         line((26, 52.5), (38, 52.5), color=GOLD, width=2.5)
     elif aid == "apoiador_do_cafe":
         shape(ROSE, (32, 19), (19, 3, 8, 19), (0, 32, 32, 55),
               (64, 32, 56, 19), (45, 3, 32, 19))
-        paint("#D13865", (14, 36), (35, 51, 56, 23), (56, 34, 32, 53))
-        line((14, 25), (15, 18, 22, 19), color=CREAM, width=3.5)
+        paint(RED, (14, 36), (35, 51, 56, 23), (56, 34, 32, 53))
+        line((14, 25), (15, 18, 22, 19), color=GLINT, width=3.5)
         shape(CREAM, (36, 20), (39, 28), (47, 31), (39, 34), (36, 42), (33, 34),
               (25, 31), (33, 28), width=2)
+        paint(GOLD, (36, 31), (43, 31), (38, 33), (36, 38))
     else:
         raise ValueError(aid)
     return shapes
