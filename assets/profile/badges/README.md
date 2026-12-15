@@ -20,6 +20,11 @@ O texto da coleção distingue a ausência de dados do progresso zero.
 | Alma da Guilda | Brasão | XP pessoal na guilda |
 | Campeão de Eventos | Troféu | Vitória em evento |
 | Apoiador do Café | Coração | Apoio ativo ao servidor |
+| Tríplice Coroa | Coroa de três chamas e esmeralda | Três vitórias em duas modalidades |
+| Coroa do Café | Grão coroado entre louros | Três pódios mensais de chat |
+| Casa Sempre Aberta | Fachada com porta aberta e vitrine acesa | Doze meses de presença |
+| Tesouro da Guilda | Baú de grãos com brasão | XP pessoal e financiamento de expansões |
+| Barista Mestre | Porcelana preta e vapor em forma de coroa | Coleção de participação completa |
 | Legado do Café · 2025 | Xícara rosa e placa de 2025 | Uso da HatsuTech em 2025 |
 | Legado do Café · 2026 | Xícara verde e placa de 2026 | Atividade no Café em 2026 |
 
@@ -27,7 +32,7 @@ As duas edições compartilham a mesma geometria. Os dígitos são traçados com
 vetores, sem depender de fontes instaladas. A coleção só exibe edições obtidas.
 
 Edite as geometrias de 64 unidades em `scripts/build_profile_assets.py`.
-Execute `python scripts/build_profile_assets.py` para reconstruir os doze SVGs e
+Execute `python scripts/build_profile_assets.py` para reconstruir os 17 SVGs e
 seus PNGs transparentes de 256 px. Os dois formatos usam os mesmos caminhos.
 O bot usa os PNGs empacotados, sem motor SVG na hospedagem.
 

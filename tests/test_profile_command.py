@@ -98,7 +98,7 @@ class ProfileCommandTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(self.it.response.send_message.call_args.kwargs["ephemeral"])
         self.cog.profiles.save_settings.assert_not_called()
 
-    async def test_private_collection_is_one_message_with_ten_matching_attachments(self):
+    async def test_private_collection_has_two_messages_with_matching_attachments(self):
         panel = self.panel()
         await panel.achievements.callback(self.it)
         self.it.response.defer.assert_awaited_once_with(ephemeral=True, thinking=True)
@@ -113,7 +113,7 @@ class ProfileCommandTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(data["flags"] & (1 << 15))
             self.assertEqual(data["allowed_mentions"]["parse"], [])
             files = {a["filename"] for a in data["attachments"]}
-            self.assertEqual(files, {f"{aid}.png" for aid in ACHIEVEMENT_IDS})
+            self.assertEqual(files, {f"{aid}.png" for aid in ACHIEVEMENT_IDS[:10]})
             sections = [c for c in data["components"] if c["type"] == 9]
             self.assertEqual(len(sections), 10)
             for section in sections:
@@ -126,15 +126,37 @@ class ProfileCommandTests(unittest.IsolatedAsyncioTestCase):
                 if badge["id"] in panel.profile["featured"]:
                     self.assertIn("Em destaque", text)
 
+        self.it.followup.send.assert_awaited_once()
+        extra = self.it.followup.send.call_args.kwargs
+        self.assertTrue(extra["ephemeral"])
+        self.assertFalse(extra["allowed_mentions"].users)
+        files = {file.filename for file in extra["files"]}
+        self.assertEqual(files, {f"{aid}.png" for aid in ACHIEVEMENT_IDS[10:]})
+        sections = [c for c in extra["view"].to_components() if c["type"] == 9]
+        self.assertEqual({c["accessory"]["media"]["url"] for c in sections},
+                         {"attachment://" + name for name in files})
+
+    async def test_challenges_and_legacy_share_three_slots(self):
+        panel = self.panel(case="full", legacy=True)
+        modal = command.FeaturedModal(panel)
+        self.assertEqual(len(modal.names), 17)
+        self.assertEqual(modal.select.max_values, 3)
+        chosen = ["barista_mestre", "triplice_coroa", "legado_do_cafe_2025"]
+        modal.select._handle_submit(self.it, {"values": chosen}, {})
+        await modal.on_submit(self.it)
+        self.assertEqual(panel.profile["featured"], chosen)
+
     async def test_collection_totals_groups_and_mobile_text(self):
-        for case, count in (("empty", 0), ("partial", 6), ("full", 10), ("offline", 2)):
+        for case, count in (("empty", 0), ("partial", 6), ("full", 15), ("offline", 2)):
             with self.subTest(case=case):
                 panel = self.panel(case=case)
-                view = command.collection_view(panel.profile, artwork=True)
-                self.assertLessEqual(view.total_children_count, 40)
-                self.assertLessEqual(view.content_length(), 4000)
-                text = "\n".join(c.content for c in view.walk_children() if isinstance(c, discord.ui.TextDisplay))
-                self.assertIn(f"{count} de 10", text)
+                views = [command.collection_view(panel.profile, artwork=True, page=p) for p in range(2)]
+                for view in views:
+                    self.assertLessEqual(view.total_children_count, 40)
+                    self.assertLessEqual(view.content_length(), 4000)
+                text = "\n".join(c.content for view in views for c in view.walk_children()
+                                 if isinstance(c, discord.ui.TextDisplay))
+                self.assertIn(f"{count} de 15", text)
                 self.assertNotIn("-# ", text)
                 self.assertEqual(text.count("Desbloqueada"), count)
                 self.assertEqual("Suas insígnias" in text, count > 0)
@@ -161,34 +183,38 @@ class ProfileCommandTests(unittest.IsolatedAsyncioTestCase):
             await panel.achievements.callback(self.it)
         args = self.it.edit_original_response.call_args.kwargs
         self.assertEqual(args["attachments"], [])
-        texts = [item.content for item in args["view"].children if isinstance(item, discord.ui.TextDisplay)]
+        more = self.it.followup.send.call_args.kwargs
+        self.assertTrue(more["ephemeral"])
+        texts = [item.content for view in (args["view"], more["view"]) for item in view.children
+                 if isinstance(item, discord.ui.TextDisplay)]
         self.assertIn("**5 de 7 dias** · Bloqueada", "\n".join(texts))
         self.assertIn("Dados indisponíveis", "\n".join(texts))
         for badge in panel.profile["achievements"]:
             self.assertTrue(any(badge["description"] in t for t in texts))
 
     async def test_legacy_is_private_in_the_same_click_and_outside_regular_totals(self):
-        for case, count in (("partial", 6), ("full", 10)):
+        for case, count in (("partial", 6), ("full", 15)):
             panel = self.panel(case=case, legacy=True)
             await panel.achievements.callback(self.it)
             args = self.it.edit_original_response.call_args.kwargs
-            self.assertIn(f"{count} de 10", args["view"].children[0].content)
+            self.assertIn(f"{count} de 15", args["view"].children[0].content)
             self.assertEqual(len(args["attachments"]), 10)
             extra = self.it.followup.send.call_args.kwargs
             self.assertTrue(extra["ephemeral"])
             self.assertFalse(extra["allowed_mentions"].users)
             self.assertLessEqual(extra["view"].total_children_count, 40)
-            self.assertEqual(len(extra["files"]), 2)
+            self.assertEqual(len(extra["files"]), 7)
             items = extra["view"].to_components()
-            self.assertIn("## Legado", items[0]["content"])
-            for item, badge, file in zip(items[1:], panel.profile["legacy"], extra["files"], strict=True):
+            self.assertIn("## Legado", items[-3]["content"])
+            for item, badge, file in zip(items[-2:], panel.profile["legacy"], extra["files"][-2:], strict=True):
                 text = item["components"][0]["content"]
                 self.assertIn(badge["name"], text)
                 self.assertIn("Em destaque", text)
                 self.assertEqual(file.fp.getvalue(), profile_renderer.badge_png(badge["id"], "featured"))
         self.it.followup.send.reset_mock()
         await self.panel().achievements.callback(self.it)
-        self.it.followup.send.assert_not_awaited()
+        self.it.followup.send.assert_awaited_once()
+        self.assertEqual(len(self.it.followup.send.call_args.kwargs["files"]), 5)
 
     async def test_legacy_only_member_can_feature_clear_and_read_without_artwork(self):
         panel = self.panel(case="empty", legacy=True, featured=0)
@@ -197,7 +223,7 @@ class ProfileCommandTests(unittest.IsolatedAsyncioTestCase):
         extra = self.it.followup.send.call_args.kwargs
         self.assertEqual(extra["files"], [])
         self.assertTrue(extra["ephemeral"])
-        self.assertIn("Legado do Café · 2025", extra["view"].children[1].content)
+        self.assertIn("Legado do Café · 2025", extra["view"].children[-1].content)
         await panel.feature.callback(self.it)
         modal = self.it.response.send_modal.call_args.args[0]
         self.assertEqual(list(modal.names), ["legado_do_cafe_2025"])

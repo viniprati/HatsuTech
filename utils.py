@@ -174,9 +174,9 @@ async def ensure_guild_interaction(interaction: discord.Interaction, action_labe
     return False
 
 
-def build_update_pipeline(field_name: str, value: int = 1):
+def build_update_pipeline(field_name: str, value: int = 1, *, keys=None):
     """Pipeline MongoDB para somar estatisticas (Chat/Voz)."""
-    keys = get_brt_keys()
+    keys = keys or get_brt_keys()
     return [
         {
             "$set": {

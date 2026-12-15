@@ -18,7 +18,8 @@ from ..profile_service import member_facts
 
 log = logging.getLogger(__name__)
 THEMES = {"cafe": "Café", "sakura": "Sakura", "midnight": "Meia-noite"}
-UNITS = {"days": "dias", "active_days": "dias", "voice_hours": "h", "chat": "pontos", "guild_xp": "XP"}
+UNITS = {"days": "dias", "active_days": "dias", "voice_hours": "h", "chat": "pontos", "guild_xp": "XP",
+         "wins": "vitórias", "podiums": "meses", "months": "meses", "team_xp": "XP", "master": "insígnias"}
 
 
 def badge_status(badge, featured):
@@ -33,6 +34,11 @@ def badge_status(badge, featured):
         return "locked", "Bloqueada"
     current = badge["current"]
     value = format_hours(current) if kind == "voice_hours" else _number(math.floor(current))
+    second = {"wins": "modalidades", "months": "dias neste mês", "team_xp": "expansões"}
+    if kind in second:
+        progress = f"{_number(min(current, badge['target']))} de {_number(badge['target'])} {UNITS[kind]}"
+        detail = f"{min(badge['secondary'], 2)} de 2 {second[kind]}"
+        return "locked", f"**{progress}**\n**{detail}** · Bloqueada"
     return "locked", f"**{value} de {_number(badge['target'])} {UNITS[kind]}** · Bloqueada"
 
 
@@ -47,15 +53,21 @@ def _badge_rows(view, group, featured, artwork):
             view.add_item(discord.ui.TextDisplay(text))
 
 
-def collection_view(profile, artwork, *, legacy=False):
+def collection_pages(profile):
+    """Discord accepts ten files per message. Keep legacy with the last regular group when it fits."""
+    regular = profile["achievements"]
+    pages = [regular[i:i + 10] for i in range(0, len(regular), 10)] or [[]]
+    legacy = profile.get("legacy", [])
+    if len(pages[-1]) + len(legacy) > 10:
+        pages.append([])
+    return [(group, legacy if i == len(pages) - 1 else []) for i, group in enumerate(pages)]
+
+
+def collection_view(profile, artwork, page=0):
     """Each private message stays within ten attachments and 40 components."""
     featured = profile.get("featured", [])
     view = discord.ui.LayoutView()
-    if legacy:
-        view.add_item(discord.ui.TextDisplay("## Legado\nEdições especiais fora do total de conquistas."))
-        _badge_rows(view, profile["legacy"], featured, artwork)
-        return view
-    badges = profile["achievements"]
+    badges, legacy = collection_pages(profile)[page]
     earned = [b for b in badges if b["unlocked"]]
     earned.sort(key=lambda b: featured.index(b["id"]) if b["id"] in featured else len(featured))
     goals = [b for b in badges if not b["unlocked"] and b["available"]]
@@ -64,21 +76,31 @@ def collection_view(profile, artwork, *, legacy=False):
                               -_progress(b["progress"])))
     missing = [b for b in badges if not b["unlocked"] and not b["available"]]
     total = "desbloqueadas" if profile["data_available"] else "confirmadas · dados parciais"
-    view.add_item(discord.ui.TextDisplay(
-        f"## Conquistas do Café\n**{len(earned)} de {len(BADGE_SPECS)} {total}**"
-    ))
+    if not page:
+        count = sum(b["unlocked"] for b in profile["achievements"])
+        view.add_item(discord.ui.TextDisplay(
+            f"## Conquistas do Café\n**{count} de {len(BADGE_SPECS)} {total}**"
+        ))
+    elif badges:
+        view.add_item(discord.ui.TextDisplay("## Desafios do Café"))
     for title, group in (("Para desbloquear", goals), ("Suas insígnias", earned), ("Sem dados agora", missing)):
         if not group:
             continue
         view.add_item(discord.ui.Separator())
         view.add_item(discord.ui.TextDisplay(f"### {title}"))
         _badge_rows(view, group, featured, artwork)
+    if legacy:
+        if badges:
+            view.add_item(discord.ui.Separator())
+        view.add_item(discord.ui.TextDisplay("## Legado\nEdições especiais fora do total de conquistas."))
+        _badge_rows(view, legacy, featured, artwork)
     return view
 
 
-def _collection_files(profile, *, legacy=False):
+def _collection_files(profile, page=0):
     files = []
-    for badge in profile["legacy" if legacy else "achievements"]:
+    badges, legacy = collection_pages(profile)[page]
+    for badge in (*badges, *legacy):
         aid = badge["id"]
         state, _ = badge_status(badge, profile.get("featured", []))
         files.append(discord.File(io.BytesIO(badge_png(aid, state)), filename=f"{aid}.png"))
@@ -178,22 +200,21 @@ class ProfileView(discord.ui.View):
     async def achievements(self, it: discord.Interaction, button: discord.ui.Button):
         await it.response.defer(ephemeral=True, thinking=True)
         profile = self.profile.copy()
-        await self._send_collection(it, profile, legacy=False)
-        if profile.get("legacy"):
-            await self._send_collection(it, profile, legacy=True)
+        for page in range(len(collection_pages(profile))):
+            await self._send_collection(it, profile, page)
 
     @staticmethod
-    async def _send_collection(it, profile, *, legacy):
+    async def _send_collection(it, profile, page):
         async def send(files):
-            view = collection_view(profile, artwork=bool(files), legacy=legacy)
+            view = collection_view(profile, artwork=bool(files), page=page)
             mentions = discord.AllowedMentions.none()
-            if legacy:
+            if page:
                 await it.followup.send(view=view, files=files, ephemeral=True, allowed_mentions=mentions)
             else:
                 await it.edit_original_response(view=view, attachments=files, allowed_mentions=mentions)
 
         try:
-            await send(await asyncio.to_thread(_collection_files, profile, legacy=legacy))
+            await send(await asyncio.to_thread(_collection_files, profile, page))
         except (OSError, discord.HTTPException) as error:
             log.info("profile_collection_text_only request_id=%s error_type=%s", it.id, type(error).__name__)
             await send([])

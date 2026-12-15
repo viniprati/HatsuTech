@@ -67,7 +67,7 @@ def buy_slot(kind, guild_id, actor_id, target_id, expected_count, operation_id, 
             except GuildFinanceError as error:
                 raise SlotPurchaseError(str(error)) from error
             count = document.get("extra_member_slots", 0)
-            update = {"extra_member_slots": count + 1}
+            update = {"extra_member_slots": count + 1, "funding_sequence": document.get("funding_sequence", 0) + 1}
         else:
             if vip_col.find_one({"_id": {"$ne": target_id}, "role_id": {"$in": [role_id, str(role_id)]}},
                                 {"_id": 1}, session=session):
@@ -102,7 +102,8 @@ def buy_slot(kind, guild_id, actor_id, target_id, expected_count, operation_id, 
                                  "created_at": now}, session=session)
         if kind == "guild":
             _record(session, receipt_id, target_id, "slot_purchase", now, actor_id=str(actor_id),
-                    amount=price, from_reserve=from_reserve, from_personal=personal)
+                    amount=price, from_reserve=from_reserve, from_personal=personal,
+                    sequence=update["funding_sequence"], server_id=data_guild_id)
         return price, count + 1
 
     return run_transaction(checkout)

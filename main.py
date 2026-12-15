@@ -8,7 +8,6 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 from dotenv import load_dotenv
-from pymongo import ReturnDocument
 
 from version import __version__
 
@@ -217,12 +216,13 @@ class SecurityBot(commands.Bot):
 
         if data.get("end_time") and now > data.get("end_time"):
             # Archive persisted scores atomically; routing-cache scores are stale.
+            from cogs.ranks.event_final import close_event
+
             closed = await asyncio.to_thread(
-                event_col.find_one_and_update,
+                close_event, event_col,
                 {"_id": data.get("_id", "config"), "active": True,
                  "end_time": {"$gt": 0, "$lte": now}, "channel_id": message.channel.id},
-                [{"$set": {"active": False, "last_event_scores": {"$ifNull": ["$current_scores", {}]}}}],
-                return_document=ReturnDocument.AFTER,
+                message.guild.id,
             )
             if closed:
                 from cogs.engagement.profile_service import record_event_achievements
@@ -245,7 +245,7 @@ class SecurityBot(commands.Bot):
                 update["$set"][f"score_bonus_remainders.{uid}"] = remainder
             await asyncio.to_thread(
                 event_col.update_one,
-                {"_id": data.get("_id", "config")},
+                {"_id": data.get("_id", "config"), "active": True, "edition_id": data.get("edition_id")},
                 update,
             )
         except Exception as e:

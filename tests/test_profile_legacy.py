@@ -39,7 +39,7 @@ class LegacyRulesTests(unittest.TestCase):
                     self.assertEqual([a["id"] for a in profile["legacy"]], expected)
                     self.assertEqual(profile["newly_unlocked"], expected)
                     self.assertEqual(profile["featured"], expected[::-1])
-                    self.assertIn("0 de 10", profile_description(profile))
+                    self.assertIn("0 de 15", profile_description(profile))
 
     def test_valid_activity_keys_and_only_scoped_voice(self):
         for kind, key in (("daily", "2026-12-15"), ("weekly", "2026-00"), ("monthly", "2026-01")):
@@ -106,7 +106,7 @@ class LegacyRulesTests(unittest.TestCase):
         self.assertEqual(profile_description(profile), profile_description(regular))
         self.assertEqual(render_profile(profile), render_profile(regular))
         full = sample_profile(case="full", legacy=True)
-        self.assertIn("10 de 10", profile_description(full))
+        self.assertIn("15 de 15", profile_description(full))
         self.assertEqual(full["featured"], [Y25, Y26, "cafeinado"])
 
 
@@ -117,6 +117,7 @@ class LegacyServiceTests(unittest.IsolatedAsyncioTestCase):
         self.enterContext(patch.object(service, "is_db_online", return_value=True))
         self.enterContext(patch.object(service, "datetime")).now.return_value = NOW
         for name in ("msg_col", "voice_col", "eco_users_col", "guilds_col", "event_col", "profiles_col",
+                     "profile_finals_col", "guild_contributions_col", "guild_history_col",
                      "guild_reward_receipts_col", "vip_col"):
             col = MagicMock()
             col.find_one.return_value = None

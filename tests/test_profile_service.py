@@ -20,6 +20,7 @@ class ProfileServiceTests(unittest.TestCase):
         self.cols = {}
         self.enterContext(patch.object(service, "listed_years", side_effect=lambda _: set()))
         for name in ("profiles_col", "msg_col", "voice_col", "eco_users_col", "guilds_col", "event_col",
+                     "profile_finals_col", "guild_contributions_col", "guild_history_col",
                      "guild_reward_receipts_col", "vip_col"):
             col = MagicMock()
             col.find_one.return_value = None

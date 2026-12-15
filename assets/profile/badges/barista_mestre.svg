@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M21 22 Q15 18 17 8 L25 17 L30 5 L35 17 L44 8 Q44 16 39 22 Q30 19 21 22 Z" fill="#FFF4D9" stroke="#FFF4D9" stroke-width="6.5"/>
+  <path d="M46 30 Q58 26 56 35 Q55 44 43 44" fill="none" stroke="#FFF4D9" stroke-width="12"/>
+  <path d="M46 30 Q58 26 56 35 Q55 44 43 44" fill="none" stroke="#FFF4D9" stroke-width="7"/>
+  <path d="M10 28 L48 28 Q47 52 30 53 Q12 52 10 28 Z" fill="#FFF4D9" stroke="#FFF4D9" stroke-width="7"/>
+  <path d="M16 35 Q17 40 20 42" fill="none" stroke="#FFF4D9" stroke-width="6.5"/>
+  <path d="M42 36 Q41 44 35 47" fill="none" stroke="#FFF4D9" stroke-width="6"/>
+  <path d="M10 28 Q10 23 29 23 Q48 23 48 28 Q48 33 29 33 Q10 33 10 28 Z" fill="#FFF4D9" stroke="#FFF4D9" stroke-width="6.5"/>
+  <path d="M7 51 L53 51 Q51 58 42 58 L18 58 Q9 58 7 51 Z" fill="#FFF4D9" stroke="#FFF4D9" stroke-width="7"/>
+  <path d="M16 54.5 L28 54.5" fill="none" stroke="#FFF4D9" stroke-width="6"/>
+  <path d="M21 22 Q15 18 17 8 L25 17 L30 5 L35 17 L44 8 Q44 16 39 22 Q30 19 21 22 Z" fill="#FFCA54" stroke="#302137" stroke-width="2.5"/>
+  <path d="M22 20 L30 18 L30 11 L33 18 L38 20 Q30 18 22 20 Z" fill="#FFFAEB" stroke="none" stroke-width="0"/>
+  <path d="M46 30 Q58 26 56 35 Q55 44 43 44" fill="none" stroke="#302137" stroke-width="8"/>
+  <path d="M46 30 Q58 26 56 35 Q55 44 43 44" fill="none" stroke="#FFCA54" stroke-width="3"/>
+  <path d="M10 28 L48 28 Q47 52 30 53 Q12 52 10 28 Z" fill="#151420" stroke="#302137" stroke-width="3"/>
+  <path d="M12 31 L24 31 Q21 42 27 50 Q14 48 12 31 Z" fill="#49415C" stroke="none" stroke-width="0"/>
+  <path d="M16 35 Q17 40 20 42" fill="none" stroke="#FFFAEB" stroke-width="2.5"/>
+  <path d="M42 36 Q41 44 35 47" fill="none" stroke="#FFCA54" stroke-width="2"/>
+  <path d="M10 28 Q10 23 29 23 Q48 23 48 28 Q48 33 29 33 Q10 33 10 28 Z" fill="#FFCA54" stroke="#302137" stroke-width="2.5"/>
+  <path d="M16 28 Q29 24 42 28 Q29 31 16 28 Z" fill="#76392F" stroke="none" stroke-width="0"/>
+  <path d="M29 34 L32 39 L37 41 L32 43 L29 49 L26 43 L21 41 L26 39 Z" fill="#FFCA54" stroke="none" stroke-width="0"/>
+  <path d="M7 51 L53 51 Q51 58 42 58 L18 58 Q9 58 7 51 Z" fill="#FFCA54" stroke="#302137" stroke-width="3"/>
+  <path d="M16 54.5 L28 54.5" fill="none" stroke="#FFFAEB" stroke-width="2"/>
+</svg>

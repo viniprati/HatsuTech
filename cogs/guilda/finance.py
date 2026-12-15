@@ -10,7 +10,9 @@ from decimal import Decimal
 from bson import ObjectId
 
 from config import MAIN_GUILD_ID
-from database import eco_users_col, guild_history_col, guild_reward_receipts_col, guilds_col, run_transaction
+from database import (
+    eco_users_col, guild_contributions_col, guild_history_col, guild_reward_receipts_col, guilds_col, run_transaction,
+)
 from utils import BRT, get_data_guild_id
 from cogs.economia.slot_upgrades import guild_capacity
 
@@ -272,12 +274,29 @@ def donate_slot_essence(server_id, actor_id, amount, operation_id):
         if not charged.matched_count:
             raise GuildFinanceError("Você não tem Essências suficientes para essa doação.")
         updated = guilds_col.update_one({"_id": document["_id"], **query},
-                                        {"$inc": {"slot_essence_balance": amount}}, session=session)
+                                        {"$inc": {"slot_essence_balance": amount, "funding_sequence": 1}},
+                                        session=session)
         if updated.modified_count != 1:
             raise GuildFinanceError("Não consegui registrar a doação. Nenhuma Essência foi debitada.")
-        _record(session, receipt_id, document["_id"], "slot_donation", now, actor_id=str(actor_id), amount=amount)
+        _record(session, receipt_id, document["_id"], "slot_donation", now, actor_id=str(actor_id), amount=amount,
+                sequence=document.get("funding_sequence", 0) + 1, server_id=str(get_data_guild_id(server_id)))
 
     run_transaction(execute)
+
+
+def archive_member_xp(session, team, records):
+    """Move closed memberships into a lifetime total in the transaction that removes them."""
+    server = str(team.get("server_id", MAIN_GUILD_ID))
+    for record in records:
+        uid = str(record["user_id"])
+        xp = record.get("xp", 0)
+        if not isinstance(xp, int) or isinstance(xp, bool) or xp < 0:
+            continue
+        guild_contributions_col.update_one(
+            {"_id": f"{server}:{team['_id']}:{uid}"},
+            {"$setOnInsert": {"server_id": server, "user_id": uid, "team_id": team["_id"]},
+             "$inc": {"xp": xp}}, upsert=True, session=session,
+        )
 
 
 def delete_guild(server_id, guild_id, actor_id, operation_id, *, admin=False):
@@ -290,6 +309,7 @@ def delete_guild(server_id, guild_id, actor_id, operation_id, *, admin=False):
             raise GuildFinanceError("Somente o líder pode excluir a guilda.")
         if int(document.get("treasury_eter", 0)) > 0:
             raise GuildFinanceError("Distribua todo o saldo do cofre antes de excluir a guilda. Sobras também precisam ser distribuídas.")
+        archive_member_xp(session, document, document.get("members", []))
         guilds_col.delete_one({"_id": guild_id}, session=session)
         _record(session, operation_id, guild_id, "deletion", datetime.now(timezone.utc), actor_id=str(actor_id),
                 discarded_slot_essence=document.get("slot_essence_balance", 0))

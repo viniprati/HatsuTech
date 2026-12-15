@@ -13,16 +13,19 @@ continuam privadas mesmo quando o membro compartilha o cartão.
   aparecem abaixo do nome, ao lado do avatar. A bio ocupa a largura do cartão
   e a data de ingresso aparece no rodapé.
 - Em `sobre`, escreva até 100 caracteres. Um espaço limpa a descrição salva.
-- **Ver conquistas** abre as dez insígnias regulares em uma mensagem com rolagem.
-  As metas pendentes aparecem primeiro. Depois vêm as desbloqueadas, começando
+- **Ver conquistas** abre duas mensagens privadas no mesmo clique. A primeira
+  traz o total do catálogo e as dez insígnias originais. A segunda reúne os
+  cinco Desafios do Café. Em cada grupo, as metas pendentes aparecem primeiro.
+  Depois vêm as desbloqueadas, começando
   pelos destaques, e as que estão sem dados. A lista mostra os requisitos e o
   estado em texto, inclusive quando não é possível anexar as miniaturas.
   Metas numéricas pendentes mostram o progresso em negrito. As horas são
   arredondadas para baixo em décimos para não antecipar um desbloqueio.
   "Dados indisponíveis" indica que não há contagem confiável para a meta.
   A mesma moldura dourada identifica os destaques na lista e no cartão.
-  Quem tem edições especiais recebe a seção **Legado** logo abaixo, em uma
-  segunda mensagem privada enviada pelo mesmo botão. Só aparecem as edições obtidas.
+  A seção **Legado** aparece depois dos desafios e só mostra edições obtidas.
+  O denominador segue o catálogo regular, hoje com 15 itens incluindo Criador
+  da Hatsu e Barista Mestre. Legado fica fora do total.
 - **Destacar insígnias** abre um formulário com a seleção atual. Escolha até
   três insígnias desbloqueadas e envie para salvar. Desmarque todas e envie para
   remover os destaques. Fechar sem enviar mantém a seleção. A confirmação é
@@ -36,7 +39,7 @@ em geração simultânea. Os botões expiram em até três minutos e só aceitam
 autor. O formulário expira em dois minutos e também valida o autor e o servidor.
 Não há concessão de cargos, prêmios econômicos ou notificações por DM.
 
-## Critérios das dez insígnias
+## Critérios das insígnias regulares
 
 | Insígnia | Evidência necessária |
 | --- | --- |
@@ -50,6 +53,11 @@ Não há concessão de cargos, prêmios econômicos ou notificações por DM.
 | Alma da Guilda | Contribuição pessoal de 1.000 XP na guilda atual. O XP total da guilda não concede a insígnia sozinho. |
 | Campeão de Eventos | Maior pontuação positiva em um evento encerrado; empates concedem a ambos. |
 | Apoiador do Café | Tag visível do servidor, boost atual ou cargo Apoiador. É uma condição atual. |
+| Tríplice Coroa | 3 edições vencidas, com vitórias em ao menos 2 modalidades. Empates na maior pontuação positiva contam. |
+| Coroa do Café | Top 3 no fechamento de 3 meses distintos do chat. Os meses podem ser alternados. |
+| Casa Sempre Aberta | Ao menos 2 dias de lobby ou voz em cada um de 12 meses consecutivos. |
+| Tesouro da Guilda | 10.000 XP pessoais e participação financeira em 2 expansões de vagas concluídas na mesma guilda. |
+| Barista Mestre | As 13 conquistas de participação listadas abaixo, avaliadas depois das demais na mesma consulta. |
 
 Pontos de chat e horas de voz incluem os bônus existentes do ranking; não são
 contagens literais de mensagens nem tempo de call sem bônus. A maior categoria
@@ -58,14 +66,71 @@ VIP possuída é mostrada no cartão.
 Presença Marcante registra mensagens novas no lobby configurado e presença em
 voz/stage fora do AFK. Bots são ignorados. A voz é observada na mudança de estado
 e a cada cinco minutos, inclusive para quem atravessa a meia-noite conectado.
-Cada membro gera no máximo uma gravação confirmada por dia BRT no processo; o
-registro mantém apenas sete datas distintas. Não se tenta deduzir dias antigos
-a partir de contadores agregados.
+O processo mantém um cache dos dias já gravados. As gravações usam conjuntos
+de datas em `America/Sao_Paulo` para que voz e chat no mesmo dia contem uma vez.
+
+### Fontes e cobertura dos desafios
+
+**Tríplice Coroa** usa as modalidades de evento do lobby (`config`) e do
+segundo canal (`config2`). A consulta aproveita o último resultado final
+ainda presente por modalidade. Cada arquivo sem ID recebe a chave `legacy`
+dentro da modalidade. A partir desta versão o ID da interação que iniciou o
+evento identifica a edição. Uma edição em andamento durante a atualização
+recebe um ID no encerramento atômico. O fechamento manual e a expiração
+guardam os vencedores em `profile_finals` e preservam o resultado anterior
+antes de substituí-lo. A chave inclui servidor, modalidade e edição.
+Placar em andamento, vitórias já sobrescritas e a data de Campeão de Eventos
+sozinhos não comprovam edições adicionais.
+
+**Coroa do Café** usa a mesma consulta do `/rank` mensal. Entre os 50 primeiros
+registros, entram membros humanos presentes com pontuação positiva, em ordem
+decrescente de pontos. O ranking anterior não fixava a ordem dos empates.
+O desempate agora é pelo `_id` textual crescente em ambos os caminhos.
+A cada virada de mês em Brasília, o bot verifica o fechamento a cada minuto
+e antes da primeira pontuação do novo mês. O resultado fica em `profile_finals`
+com tipo `chat_month` e chave `AAAA-MM`. O reset só pode prosseguir depois
+da confirmação. Se a gravação falhar, a mensagem que encontrou a falha não
+pontua. O bot tenta fechar novamente na próxima mensagem ou no próximo minuto.
+Depois de uma interrupção só é recuperável o mês mais recente intacto de
+`contador.stats_monthly`, se encerrado. Ao encontrar pontos do mês aberto,
+o bot descarta os saldos residuais de meses anteriores como prova de pódio.
+
+**Casa Sempre Aberta** reutiliza as sete datas de `active_days` e a data
+`activity_2026`. A primeira consulta com evidência adicional salva em
+`presence_import` o último dia positivo de chat e os dias dos recibos ainda
+retidos de chat do lobby ou voz elegível do servidor principal (até sete dias).
+O ranking global de voz pode incluir AFK ou outros servidores. Não serve para
+provar presença. A partir da atualização, `presence_days` incorpora as datas
+antigas e registra até dois dias distintos de cada novo mês. Um mês encerrado
+com zero ou um dia quebra a sequência. O mês aberto mantém a sequência até
+o fechamento e passa a contar no segundo dia. Uma sequência de 12 concluída
+entre consultas continua valendo mesmo depois de uma interrupção.
+
+**Tesouro da Guilda** soma `members.xp` do vínculo atual ao XP de vínculos
+encerrados da mesma guilda em `guild_contributions`. Saída, expulsão, remoção
+por ausência e exclusão da guilda arquivam o saldo na mesma transação que
+remove o vínculo. XP já apagado antes da atualização não é recuperável.
+O cálculo usa os recibos `slot_donation` e `slot_purchase` de `guild_history`.
+A reserva é coletiva. Para atribuir o gasto, as doações mais antigas são
+consumidas primeiro, por data e ID nos registros antigos e por sequência
+transacional nos novos. Só conta a parcela usada em uma compra concluída.
+Sobras podem financiar outra expansão. O complemento pessoal do líder conta.
+Cada recibo de compra vale no máximo uma participação por membro. A tela
+mostra os dois indicadores da mesma guilda, priorizando o maior progresso
+no requisito menos avançado.
+
+**Barista Mestre** considera o conjunto explícito `BARISTA_IDS` em
+`cogs/engagement/profile_progress.py`. Entram `lenda_do_cafe`, `cafeinado`,
+`voz_do_cafe`, `maratonista`, `primeiro_gole`, `presenca_marcante`,
+`alma_da_guilda`, `campeao_de_eventos`, `apoiador_do_cafe`, `triplice_coroa`,
+`coroa_do_cafe`, `casa_sempre_aberta` e `tesouro_da_guilda`. O Apoiador precisa
+estar ativo no momento da concessão. Depois de concedido, Barista Mestre
+permanece. Criador da Hatsu, Legado e o próprio Barista ficam de fora.
 
 ## Legado do Café
 
 As edições são independentes e exclusivas do servidor principal. Uma conta pode
-obter ambas. O total **X de 10** considera só as conquistas regulares, inclusive
+obter ambas. O total **X de 15** considera só as conquistas regulares, inclusive
 no texto alternativo. As edições usam os IDs `legado_do_cafe_2025` e
 `legado_do_cafe_2026`.
 
@@ -119,8 +184,8 @@ Consulte registros externos para complementar os períodos perdidos.
 ## Persistência e limites do histórico
 
 Os dados ficam em `member_profiles`, com `_id` `guild_id:user_id`, IDs string,
-preferências, até sete dias de presença, uma data de atividade em 2026 e um
-mapa limitado a dez datas de conquistas regulares e duas de legado.
+preferências, as datas de presença descritas acima e um mapa de primeiras
+concessões para 15 conquistas regulares e duas de legado.
 O índice composto por `guild_id`/`user_id` é criado pela inicialização existente.
 Conteúdo de mensagens e avatares não são armazenados por esta feature.
 
@@ -130,16 +195,11 @@ avaliado pelo estado atual e não permanece visível depois da perda da condiç�
 Outras conquistas são avaliadas quando o membro consulta o perfil; se um contador
 antigo já foi apagado antes da primeira consulta, não é possível reconstruí-lo.
 
-Vitórias novas são registradas ao encerrar eventos manualmente ou por expiração
-no fluxo existente. O encerramento por expiração continua dependendo da próxima
-mensagem válida no canal do evento. O arquivo de pontos é capturado atomicamente
-do banco, sem usar os pontos desatualizados do cache de roteamento. Também são
-reconhecidos os vencedores da última edição disponível de cada um dos dois
-eventos ao consultar o perfil. Eventos mais antigos, já sobrescritos antes desta
-atualização, não têm histórico reconstruível. Uma vitória pode criar o registro
-de um participante que saiu depois do evento: a conquista é histórica, não uma
-concessão de cargo. Falhas ao salvar são registradas; o último ranking disponível
-permite uma nova confirmação na consulta do vencedor.
+O encerramento por expiração continua dependendo da próxima mensagem válida
+no canal do evento. O bot captura o placar final atomicamente no banco e
+concede Campeão de Eventos aos vencedores. Se a gravação do arquivo permanente
+falhar, o resultado final permanece disponível na consulta ao perfil e o bot
+tenta arquivá-lo de novo antes de encerrar a edição seguinte.
 
 O servidor de testes compartilha as fontes canônicas de economia/rankings/guildas
 da main, conforme `get_data_guild_id`. Ingresso, preferências, presença, avatar e
@@ -156,26 +216,26 @@ de gravação nunca são apresentadas como personalização salva.
 
 ## Arte e operação
 
-Os doze pares de SVGs e PNGs transparentes estão em `assets/profile/badges/`.
+Os 17 pares de SVGs e PNGs transparentes estão em `assets/profile/badges/`.
 `python scripts/build_profile_assets.py` reconstrói ambos a partir das mesmas
 geometrias com Pillow. Montserrat e sua licença OFL estão em `assets/profile/fonts/`.
 As cenas em `assets/profile/themes/` e o avatar padrão `assets/profile/guest.jpg`
 foram ilustrados com ImageGen. Não há chamada a uma IA ou serviço de imagem
 na execução do bot. O cache armazena somente arte do projeto e fontes.
 
-O painel usa `LayoutView`, `Section` e `Thumbnail` do discord.py 2.7.1. Com dez
-itens regulares, usa até 37 componentes e dez anexos. A seção Legado usa até
-sete componentes e dois anexos próprios. A edição usa um seletor opcional
+O painel usa `LayoutView`, `Section` e `Thumbnail` do discord.py 2.7.1. A
+primeira mensagem usa até 37 componentes e dez anexos. A segunda usa até
+sete anexos, incluindo Legado. A edição usa um seletor opcional
 dentro de um formulário para permitir rever a escolha antes de enviar.
 
 `python scripts/preview_profile.py --theme sakura` gera uma prévia fictícia em
 `scripts/output/profile_preview.png`. Escolha `--theme cafe|sakura|midnight`,
-`--case empty|partial|full|offline` e `--featured 0|1|2|3`. Adicione `--legacy`
+`--case empty|partial|progress|full|offline` e `--featured 0|1|2|3`. Adicione `--legacy`
 ao caso padrão para simular as duas edições sem ler listas privadas. Para gerar também
 uma simulação da coleção em largura de celular, execute
 
 ```bash
-python scripts/preview_profile.py --theme midnight --case partial --featured 2 --output scripts/output/midnight.png --collection scripts/output/conquistas.png
+python scripts/preview_profile.py --theme midnight --case progress --featured 2 --output scripts/output/midnight.png --collection scripts/output/conquistas.png --challenges scripts/output/insignias.png
 ```
 
 A simulação usa o texto e os anexos do painel real. A tipografia e as quebras de

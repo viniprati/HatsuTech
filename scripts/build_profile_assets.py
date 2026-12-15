@@ -202,6 +202,94 @@ def geometry(aid):
         shape(CREAM, (36, 20), (39, 28), (47, 31), (39, 34), (36, 42), (33, 34),
               (25, 31), (33, 28), width=2)
         paint(GOLD, (36, 31), (43, 31), (38, 33), (36, 38))
+    elif aid == "triplice_coroa":
+        shape(ROSE, (15, 46), (5, 31, 7, 15), (17, 18, 22, 29),
+              (21, 17, 34, 5), (33, 15, 40, 20), (44, 24, 42, 30),
+              (49, 18, 57, 15), (59, 31, 49, 46))
+        paint(RED, (9, 26), (21, 38, 32, 33), (47, 39, 55, 25),
+              (54, 35, 47, 44), (17, 44))
+        paint(GOLD, (18, 42), (12, 31, 12, 24), (23, 36), (27, 36, 27, 28),
+              (27, 22, 32, 17), (40, 30, 38, 34), (41, 36), (52, 24), (47, 42))
+        paint(GLINT, (29, 36), (32, 26), (35, 36))
+        shape(GOLD, (13, 40), (32, 36, 51, 40), (49, 54), (32, 51, 15, 54))
+        paint(ORANGE, (16, 49), (48, 47), (47.5, 52), (32, 49, 16.5, 52))
+        line((18, 44), (22, 43.5), color=GLINT, width=2.5)
+        shape(MINT, (32, 34), (41, 45), (32, 56), (23, 45), width=2.5)
+        paint(TEAL, (32, 45), (39, 45), (32, 54), (25, 45))
+        paint(GLINT, (32, 38), (32, 45), (27, 45))
+    elif aid == "coroa_do_cafe":
+        for sign in (-1, 1):
+            x = 32 + sign * 20
+            shape(MINT, (x, 39), (x+10*sign, 33, x+4*sign, 21),
+                  (x-6*sign, 28, x, 39), width=2.5)
+            shape(MINT, (x-5*sign, 49), (x+7*sign, 47, x+6*sign, 35),
+                  (x-5*sign, 37, x-5*sign, 49), width=2.5)
+            shape(MINT, (x-19*sign, 54), (x-9*sign, 43, x+1*sign, 49),
+                  (x-7*sign, 61, x-19*sign, 54), width=2.5)
+        shape("#C66A3D", (20, 45), (12, 37, 22, 24), (32, 12, 43, 20),
+              (53, 28, 43, 41), (33, 53, 20, 45))
+        paint("#77383A", (22, 44), (39, 38, 40, 21), (51, 29, 41, 40), (32, 50, 22, 44))
+        line((23, 42), (32, 40, 31, 33), (30, 26, 40, 23), color=CREAM, width=3.5)
+        line((22, 32), (23, 28, 27, 26), color=GOLD, width=2.5)
+        shape(GOLD, (21, 20), (17, 7), (27, 12), (32, 5), (37, 12),
+              (47, 7), (43, 20), (32, 17, 21, 20), width=2.5)
+        paint(ORANGE, (22, 18), (21, 14), (42, 14), (42, 18), (32, 15, 22, 18))
+        paint(GLINT, (32, 9), (35, 13), (32, 16), (29, 13))
+    elif aid == "casa_sempre_aberta":
+        shape(TEAL, (10, 19), (54, 19), (54, 54), (10, 54))
+        paint(MINT, (12, 25), (52, 25), (12, 49))
+        shape(GOLD, (15, 31), (28, 31), (28, 44), (15, 44), width=2.5)
+        paint(GLINT, (16.5, 32.5), (25, 32.5), (16.5, 41))
+        line((13, 45), (29, 45))
+        shape(GOLD, (33, 54), (33, 30), (49, 30), (49, 54))
+        paint(CREAM, (35, 32), (47, 32), (35, 50))
+        shape(INK, (8, 53), (56, 53), (56, 56), (8, 56), width=2)
+        shape("#995342", (48, 30), (40, 35), (40, 57), (48, 53), width=2.5)
+        line((43, 45), (43, 46), color=GOLD, width=2)
+        shape(ROSE, (6, 20), (13, 8), (51, 8), (58, 20),
+              (58, 29, 48, 24), (42, 30, 37, 24), (32, 30, 27, 24),
+              (22, 30, 16, 24), (6, 29, 6, 20))
+        for sign in (-1, 1):
+            x = 32 + sign * 5
+            paint(CREAM, (x-sign, 9.5), (x+6*sign, 9.5), (x+10*sign, 20),
+                  (x+10*sign, 28, x, 22))
+        line((7, 20), (57, 20), width=2)
+        line((15, 12), (12.5, 16), color=GLINT, width=2)
+    elif aid == "tesouro_da_guilda":
+        shape(GOLD, (9, 34), (9, 17), (9, 8, 19, 8), (45, 8),
+              (55, 8, 55, 17), (55, 34))
+        shape("#643241", (15, 30), (15, 18), (15, 14, 20, 14),
+              (44, 14), (49, 14, 49, 18), (49, 30), width=2)
+        line((17, 11), (29, 11), color=GLINT, width=2)
+        for x, y, s in ((19, 27, -1), (32, 23, 1), (45, 27, -1)):
+            shape("#BB623B", (x-6*s, y+6), (x-12*s, y, x-3*s, y-6),
+                  (x+3*s, y-10, x+6*s, y-5), (x+12*s, y+2, x+3*s, y+7),
+                  (x-2*s, y+10, x-6*s, y+6), width=2.5)
+            line((x-4*s, y+4), (x, y+3, x, y), (x, y-3, x+4*s, y-4), color=CREAM, width=2)
+        shape(GOLD, (7, 31), (57, 31), (54, 53), (10, 53))
+        shape("#AA4A35", (16, 37), (48, 37), (47, 53), (17, 53), width=2)
+        paint(ORANGE, (10, 43), (15, 43), (15, 51), (12, 51))
+        paint(ORANGE, (49, 43), (54, 43), (52, 51), (49, 51))
+        shape(TEAL, (32, 32), (43, 37), (42, 52, 32, 58), (22, 52, 21, 37), width=2.5)
+        paint(MINT, (32, 34), (32, 56), (23, 50, 22.5, 38))
+        shape(GOLD, *star(32, 44, 7), width=1.8)
+    elif aid == "barista_mestre":
+        shape(GOLD, (21, 22), (15, 18, 17, 8), (25, 17), (30, 5),
+              (35, 17), (44, 8), (44, 16, 39, 22), (30, 19, 21, 22), width=2.5)
+        paint(GLINT, (22, 20), (30, 18), (30, 11), (33, 18), (38, 20), (30, 18, 22, 20))
+        handle = [(46, 30), (58, 26, 56, 35), (55, 44, 43, 44)]
+        line(*handle, width=8)
+        line(*handle, color=GOLD)
+        shape("#151420", (10, 28), (48, 28), (47, 52, 30, 53), (12, 52, 10, 28))
+        paint("#49415C", (12, 31), (24, 31), (21, 42, 27, 50), (14, 48, 12, 31))
+        line((16, 35), (17, 40, 20, 42), color=GLINT, width=2.5)
+        line((42, 36), (41, 44, 35, 47), color=GOLD, width=2)
+        shape(GOLD, (10, 28), (10, 23, 29, 23), (48, 23, 48, 28), (48, 33, 29, 33),
+              (10, 33, 10, 28), width=2.5)
+        paint("#76392F", (16, 28), (29, 24, 42, 28), (29, 31, 16, 28))
+        paint(GOLD, (29, 34), (32, 39), (37, 41), (32, 43), (29, 49), (26, 43), (21, 41), (26, 39))
+        shape(GOLD, (7, 51), (53, 51), (51, 58, 42, 58), (18, 58), (9, 58, 7, 51))
+        line((16, 54.5), (28, 54.5), color=GLINT, width=2)
     else:
         raise ValueError(aid)
     return shapes
@@ -264,7 +352,8 @@ def main():
 
 
 IDS = ("lenda_do_cafe", "cafeinado", "voz_do_cafe", "criador_da_hatsu", "maratonista",
-       "primeiro_gole", "presenca_marcante", "alma_da_guilda", "campeao_de_eventos", "apoiador_do_cafe")
+       "primeiro_gole", "presenca_marcante", "alma_da_guilda", "campeao_de_eventos", "apoiador_do_cafe",
+       "triplice_coroa", "coroa_do_cafe", "casa_sempre_aberta", "tesouro_da_guilda", "barista_mestre")
 LEGACY_IDS = ("legado_do_cafe_2025", "legado_do_cafe_2026")
 
 if __name__ == "__main__":

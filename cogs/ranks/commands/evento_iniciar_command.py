@@ -15,6 +15,8 @@ async def execute(self, it, duracao: str = None, canal: discord.TextChannel = No
 
     event_doc = {
         "active": True,
+        "edition_id": str(it.id),
+        "edition_guild_id": str(it.guild.id),
         "end_time": end,
         "channel_id": CHAT_COUNT_CHANNEL_ID,
         "current_scores": {},
@@ -22,12 +24,14 @@ async def execute(self, it, duracao: str = None, canal: discord.TextChannel = No
     }
 
 
-    await asyncio.to_thread(
+    result = await asyncio.to_thread(
         event_col.update_one,
         {"_id": "config"},
         {"$set": event_doc},
         upsert=True
     )
+    if not result.acknowledged:
+        return await it.response.send_message("Não consegui confirmar o início do evento.", ephemeral=True)
     cache = getattr(self.bot, "event_cache", None)
     if isinstance(cache, dict):
         cache[CHAT_COUNT_CHANNEL_ID] = {"_id": "config", **event_doc}

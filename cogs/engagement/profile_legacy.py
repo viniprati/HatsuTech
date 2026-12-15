@@ -77,6 +77,10 @@ def ranking_periods(doc, today: date):
 
 
 def receipt_query(guild_id: str, now: datetime, user_id: str | None = None):
+    return activity_receipts(guild_id, user_id, {"$gte": START, "$lt": END, "$lte": now})
+
+
+def activity_receipts(guild_id, user_id, dates):
     """Match the actual voice server inside the receipt, not just its shared economy key."""
     uid = user_id if user_id is not None else "([0-9]+)"
     owner = user_id if user_id is not None else r"\1"
@@ -86,7 +90,7 @@ def receipt_query(guild_id: str, now: datetime, user_id: str | None = None):
             {"_id": {"$regex": prefix + r"message:message:[0-9]+$"}},
             {"_id": {"$regex": prefix + rf"voice:voice:{guild_id}:{owner}:[0-9]+(?:\.[0-9]+)?$"}},
         ],
-        "created_at": {"$gte": START, "$lt": END, "$lte": now},
+        "created_at": dates,
     }
 
 

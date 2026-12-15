@@ -17,6 +17,7 @@ class DepartureTests(unittest.TestCase):
             {"user_id": "1"}, {"user_id": 2, "joined_at": datetime(2025, 1, 1, tzinfo=timezone.utc)},
             {"user_id": 3, "joined_at": datetime(2025, 2, 1, tzinfo=timezone.utc)},
         ]}
+        self.enterContext(patch.object(membership, "archive_member_xp"))
         self.collection = MagicMock()
         self.collection.find_one.return_value = self.document
         for name, value in (("guilds_col", self.collection), ("run_transaction", lambda work: work("session"))):

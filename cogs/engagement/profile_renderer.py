@@ -162,6 +162,8 @@ def _badge_image(aid, state):
         side = {
             "lenda_do_cafe": 170, "maratonista": 172, "primeiro_gole": 172,
             "presenca_marcante": 176, "criador_da_hatsu": 186, "campeao_de_eventos": 184,
+            "triplice_coroa": 184, "casa_sempre_aberta": 162,
+            "tesouro_da_guilda": 172, "barista_mestre": 172,
         }.get(aid, 178 if aid in LEGACY_NAMES else 196)
         pin = icon.resize((side, side), Image.Resampling.LANCZOS)
         icon = _brass_frame().copy()

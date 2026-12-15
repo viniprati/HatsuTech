@@ -13,8 +13,11 @@ async def execute(self, it: discord.Interaction, membro: discord.Member):
     if not member_record:
         return await it.response.send_message("❌ Este usuário não está na sua guilda.", ephemeral=True)
 
-    guilds_col.update_one(
-        {"_id": guild_data["_id"]},
-        {"$pull": {"members": {"user_id": membro.id}}}
-    )
+    try:
+        removed = await asyncio.to_thread(membership.remove_member, guild_data["_id"], membro.id, leader_id=it.user.id)
+    except TransactionUnavailable:
+        removed = False
+    if not removed:
+        return await it.response.send_message("Não consegui confirmar a remoção. Confira a guilda e tente novamente.", ephemeral=True)
+
     await it.response.send_message(f"👢 **{membro.display_name}** foi removido da guilda.", ephemeral=True)
