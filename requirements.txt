@@ -6,3 +6,4 @@ certifi>=2026.7.22
 Pillow>=12.3.0
 PyNaCl>=1.6.2
 davey>=0.1.6
+tzdata>=2025.2

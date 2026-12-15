@@ -3,6 +3,8 @@ __pycache__/
 *.pyc
 .env
 .env.*
+# Manual Discord eligibility lists. Keep real IDs out of Git.
+/private/
 .deps_cache
 *.log
 .pytest_cache/

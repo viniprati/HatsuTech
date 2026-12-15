@@ -36,9 +36,25 @@ def badge_status(badge, featured):
     return "locked", f"**{value} de {_number(badge['target'])} {UNITS[kind]}** · Bloqueada"
 
 
-def collection_view(profile, artwork):
-    """One scrollable private message. All meaning survives loss of the thumbnails."""
+def _badge_rows(view, group, featured, artwork):
+    for badge in group:
+        _, status = badge_status(badge, featured)
+        text = f"**{badge['name']}**\n{badge['description']}\n{status}"
+        if artwork:
+            thumb = discord.ui.Thumbnail(f"attachment://{badge['id']}.png", description=badge["name"])
+            view.add_item(discord.ui.Section(text, accessory=thumb))
+        else:
+            view.add_item(discord.ui.TextDisplay(text))
+
+
+def collection_view(profile, artwork, *, legacy=False):
+    """Each private message stays within ten attachments and 40 components."""
     featured = profile.get("featured", [])
+    view = discord.ui.LayoutView()
+    if legacy:
+        view.add_item(discord.ui.TextDisplay("## Legado\nEdições especiais fora do total de conquistas."))
+        _badge_rows(view, profile["legacy"], featured, artwork)
+        return view
     badges = profile["achievements"]
     earned = [b for b in badges if b["unlocked"]]
     earned.sort(key=lambda b: featured.index(b["id"]) if b["id"] in featured else len(featured))
@@ -47,7 +63,6 @@ def collection_view(profile, artwork):
     goals.sort(key=lambda b: (b["id"] != "primeiro_gole", b["id"] == "criador_da_hatsu",
                               -_progress(b["progress"])))
     missing = [b for b in badges if not b["unlocked"] and not b["available"]]
-    view = discord.ui.LayoutView()
     total = "desbloqueadas" if profile["data_available"] else "confirmadas · dados parciais"
     view.add_item(discord.ui.TextDisplay(
         f"## Conquistas do Café\n**{len(earned)} de {len(BADGE_SPECS)} {total}**"
@@ -57,25 +72,21 @@ def collection_view(profile, artwork):
             continue
         view.add_item(discord.ui.Separator())
         view.add_item(discord.ui.TextDisplay(f"### {title}"))
-        for badge in group:
-            aid = badge["id"]
-            _, status = badge_status(badge, featured)
-            text = f"**{badge['name']}**\n{badge['description']}\n{status}"
-            if artwork:
-                thumb = discord.ui.Thumbnail(f"attachment://{aid}.png", description=badge["name"])
-                view.add_item(discord.ui.Section(text, accessory=thumb))
-            else:
-                view.add_item(discord.ui.TextDisplay(text))
+        _badge_rows(view, group, featured, artwork)
     return view
 
 
-def _collection_files(profile):
+def _collection_files(profile, *, legacy=False):
     files = []
-    for badge in profile["achievements"]:
+    for badge in profile["legacy" if legacy else "achievements"]:
         aid = badge["id"]
         state, _ = badge_status(badge, profile.get("featured", []))
         files.append(discord.File(io.BytesIO(badge_png(aid, state)), filename=f"{aid}.png"))
     return files
+
+
+def _unlocked(profile):
+    return {b["id"]: b["name"] for b in (*profile["achievements"], *profile.get("legacy", [])) if b["unlocked"]}
 
 
 class FeaturedSelect(discord.ui.Select):
@@ -91,7 +102,7 @@ class FeaturedModal(discord.ui.Modal, title="Destacar insígnias"):
     def __init__(self, panel):
         super().__init__(timeout=120)
         self.panel = panel
-        self.names = {b["id"]: b["name"] for b in panel.profile["achievements"] if b["unlocked"]}
+        self.names = _unlocked(panel.profile)
         current = [aid for aid in panel.profile.get("featured", []) if aid in self.names]
         names = ", ".join(self.names[aid] for aid in current) or "Nenhuma insígnia"
         self.add_item(discord.ui.TextDisplay(
@@ -167,18 +178,25 @@ class ProfileView(discord.ui.View):
     async def achievements(self, it: discord.Interaction, button: discord.ui.Button):
         await it.response.defer(ephemeral=True, thinking=True)
         profile = self.profile.copy()
+        await self._send_collection(it, profile, legacy=False)
+        if profile.get("legacy"):
+            await self._send_collection(it, profile, legacy=True)
+
+    @staticmethod
+    async def _send_collection(it, profile, *, legacy):
+        async def send(files):
+            view = collection_view(profile, artwork=bool(files), legacy=legacy)
+            mentions = discord.AllowedMentions.none()
+            if legacy:
+                await it.followup.send(view=view, files=files, ephemeral=True, allowed_mentions=mentions)
+            else:
+                await it.edit_original_response(view=view, attachments=files, allowed_mentions=mentions)
+
         try:
-            files = await asyncio.to_thread(_collection_files, profile)
-            await it.edit_original_response(
-                view=collection_view(profile, artwork=True), attachments=files,
-                allowed_mentions=discord.AllowedMentions.none(),
-            )
+            await send(await asyncio.to_thread(_collection_files, profile, legacy=legacy))
         except (OSError, discord.HTTPException) as error:
             log.info("profile_collection_text_only request_id=%s error_type=%s", it.id, type(error).__name__)
-            await it.edit_original_response(
-                view=collection_view(profile, artwork=False), attachments=[],
-                allowed_mentions=discord.AllowedMentions.none(),
-            )
+            await send([])
 
     @discord.ui.button(label="Destacar insígnias", style=discord.ButtonStyle.secondary)
     async def feature(self, it: discord.Interaction, button: discord.ui.Button):
@@ -186,7 +204,7 @@ class ProfileView(discord.ui.View):
             return await it.response.send_message(
                 "Não consegui consultar seus destaques. Abra `/perfil` novamente mais tarde.", ephemeral=True,
             )
-        if not any(badge["unlocked"] for badge in self.profile["achievements"]):
+        if not _unlocked(self.profile):
             return await it.response.send_message(
                 "Você pode destacar até 3 insígnias. Ganhe **Primeiro Gole** com um ponto no chat "
                 "ou tempo no ranking de voz. Depois, abra `/perfil` de novo.", ephemeral=True,

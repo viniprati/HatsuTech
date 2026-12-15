@@ -4,10 +4,10 @@ import unittest
 from PIL import Image, ImageChops, ImageColor, ImageDraw
 
 from cogs.engagement.profile_renderer import (
-    BADGE_SPECS, BADGE_DIR, FONT_DIR, PALETTE, SIZE, TEXT, _avatar, _badge_image, _brass_frame,
+    BADGE_SPECS, BADGE_DIR, FONT_DIR, LEGACY_NAMES, PALETTE, SIZE, TEXT, _avatar, _badge_image, _brass_frame,
     _fit, _number, _progress, _wrap, badge_png, format_hours, profile_description, render_profile,
 )
-from scripts.build_profile_assets import IDS, build_badge
+from scripts.build_profile_assets import IDS, LEGACY_IDS, build_badge
 from scripts.preview_profile import sample_profile
 
 
@@ -51,7 +51,8 @@ class ProfileRendererTests(unittest.TestCase):
 
     def test_generated_assets_match_packaged_icons_and_states_are_distinct(self):
         self.assertEqual(tuple(BADGE_SPECS), IDS)
-        for aid in IDS:
+        self.assertEqual(tuple(LEGACY_NAMES), LEGACY_IDS)
+        for aid in (*IDS, *LEGACY_IDS):
             with self.subTest(aid=aid):
                 svg, png = build_badge(aid)
                 self.assertEqual(svg, (BADGE_DIR / f"{aid}.svg").read_text(encoding="utf-8"))
@@ -64,7 +65,7 @@ class ProfileRendererTests(unittest.TestCase):
 
     def test_featured_silhouettes_do_not_overlap_the_shared_gold_rim(self):
         frame = _brass_frame()
-        for aid in IDS:
+        for aid in (*IDS, *LEGACY_IDS):
             with self.subTest(aid=aid):
                 diff = ImageChops.difference(_badge_image(aid, "featured"), frame).convert("RGB")
                 self.assertIsNotNone(diff.getbbox())

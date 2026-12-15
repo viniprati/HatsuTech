@@ -167,6 +167,59 @@ class ProfileCommandTests(unittest.IsolatedAsyncioTestCase):
         for badge in panel.profile["achievements"]:
             self.assertTrue(any(badge["description"] in t for t in texts))
 
+    async def test_legacy_is_private_in_the_same_click_and_outside_regular_totals(self):
+        for case, count in (("partial", 6), ("full", 10)):
+            panel = self.panel(case=case, legacy=True)
+            await panel.achievements.callback(self.it)
+            args = self.it.edit_original_response.call_args.kwargs
+            self.assertIn(f"{count} de 10", args["view"].children[0].content)
+            self.assertEqual(len(args["attachments"]), 10)
+            extra = self.it.followup.send.call_args.kwargs
+            self.assertTrue(extra["ephemeral"])
+            self.assertFalse(extra["allowed_mentions"].users)
+            self.assertLessEqual(extra["view"].total_children_count, 40)
+            self.assertEqual(len(extra["files"]), 2)
+            items = extra["view"].to_components()
+            self.assertIn("## Legado", items[0]["content"])
+            for item, badge, file in zip(items[1:], panel.profile["legacy"], extra["files"], strict=True):
+                text = item["components"][0]["content"]
+                self.assertIn(badge["name"], text)
+                self.assertIn("Em destaque", text)
+                self.assertEqual(file.fp.getvalue(), profile_renderer.badge_png(badge["id"], "featured"))
+        self.it.followup.send.reset_mock()
+        await self.panel().achievements.callback(self.it)
+        self.it.followup.send.assert_not_awaited()
+
+    async def test_legacy_only_member_can_feature_clear_and_read_without_artwork(self):
+        panel = self.panel(case="empty", legacy=True, featured=0)
+        with patch.object(command, "badge_png", side_effect=OSError):
+            await panel.achievements.callback(self.it)
+        extra = self.it.followup.send.call_args.kwargs
+        self.assertEqual(extra["files"], [])
+        self.assertTrue(extra["ephemeral"])
+        self.assertIn("Legado do Café · 2025", extra["view"].children[1].content)
+        await panel.feature.callback(self.it)
+        modal = self.it.response.send_modal.call_args.args[0]
+        self.assertEqual(list(modal.names), ["legado_do_cafe_2025"])
+        for ids in (["legado_do_cafe_2025"], []):
+            modal = command.FeaturedModal(panel)
+            modal.select._handle_submit(self.it, {"values": ids}, {})
+            await modal.on_submit(self.it)
+            self.assertEqual(panel.profile["featured"], ids)
+
+    async def test_mixed_editions_share_the_three_slot_limit(self):
+        panel = self.panel(legacy=True)
+        modal = command.FeaturedModal(panel)
+        defaults = [opt.value for opt in modal.select.options if opt.default]
+        self.assertEqual(defaults, panel.profile["featured"])
+        self.assertEqual(modal.select.max_values, 3)
+        modal.select._handle_submit(self.it, {"values": defaults + ["primeiro_gole"]}, {})
+        await modal.on_submit(self.it)
+        self.cog.profiles.save_settings.assert_not_called()
+        modal.select._handle_submit(self.it, {"values": defaults[::-1]}, {})
+        await modal.on_submit(self.it)
+        self.assertEqual(panel.profile["featured"], defaults[::-1])
+
     async def test_modal_preselects_current_order_and_allows_clearing(self):
         for n in range(4):
             panel = self.panel(featured=n)

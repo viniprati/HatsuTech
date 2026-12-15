@@ -20,7 +20,7 @@ from cogs.engagement.profile_renderer import _font, render_profile
 from cogs.engagement.profile_rules import MAIN_GUILD_ID, build_profile
 
 
-def sample_profile(theme="cafe", case="partial", featured=3):
+def sample_profile(theme="cafe", case="partial", featured=3, legacy=False):
     now = datetime(2026, 12, 15, tzinfo=timezone.utc)
     empty, full = case == "empty", case == "full"
     facts = dict(
@@ -29,16 +29,21 @@ def sample_profile(theme="cafe", case="partial", featured=3):
         role_ids=[] if empty else [1351596017631494195], owner_id=None if empty else 42,
         server_tag=full,
     )
+    pins = ["criador_da_hatsu", "lenda_do_cafe", "cafeinado"]
+    if legacy:
+        pins = ["legado_do_cafe_2025", "legado_do_cafe_2026", "cafeinado"]
+    month = "2026-01" if legacy else "2025-12"
     return build_profile(
         facts, now=now, data_available=case != "offline",
+        legacy_years={2025} if legacy else set(),
         chat_doc={"count": 0 if empty else 63880},
         voice_doc={"time": 0 if empty else (1000 if full else 770.5)*3600},
         economy_doc={} if empty else {"eter": 862, "essencia": 85524},
         profile_doc={
             "theme": theme,
             "bio": "" if empty else "Código, café e boas conversas. Criando histórias no Animes Café.",
-            "featured": ["criador_da_hatsu", "lenda_do_cafe", "cafeinado"][:featured],
-            "active_days": [] if empty else [f"2026-01-0{i}" for i in range(1, 8 if full else 6)],
+            "featured": pins[:featured],
+            "active_days": [] if empty else [f"{month}-0{i}" for i in range(1, 8 if full else 6)],
         },
         guild_doc=None if empty else {"name": "Garotos de Programa", "members": [{"user_id": 42, "xp": 1234}]},
         event_docs=[{"last_event_scores": {"42": 12}}] if full else [],
@@ -47,12 +52,17 @@ def sample_profile(theme="cafe", case="partial", featured=3):
 
 async def collection_preview(profile):
     """Use the actual serialized labels and attachments. Discord controls final typography and wrapping."""
-    view = collection_view(profile, artwork=True)
-    icons = {file.filename: Image.open(file.fp).convert("RGBA") for file in _collection_files(profile)}
+    components, icons = [], {}
+    for legacy in ([False, True] if profile.get("legacy") else [False]):
+        if legacy:
+            components.append({"type": 14})
+        components.extend(collection_view(profile, artwork=True, legacy=legacy).to_components())
+        for file in _collection_files(profile, legacy=legacy):
+            icons[file.filename] = Image.open(file.fp).convert("RGBA")
     canvas = Image.new("RGB", (720, 4800), "#222327")
     draw = ImageDraw.Draw(canvas)
     y = 28
-    for component in view.to_components():
+    for component in components:
         if component["type"] == 14:
             draw.line((28, y+6, 692, y+6), fill="#505158", width=2)
             y += 34
@@ -88,9 +98,10 @@ def main() -> int:
     parser.add_argument("--theme", choices=THEMES, default="cafe")
     parser.add_argument("--case", choices=("empty", "partial", "full", "offline"), default="partial")
     parser.add_argument("--featured", type=int, choices=range(4), default=3)
+    parser.add_argument("--legacy", action="store_true", help="Simulate 2025 membership and dated 2026 activity")
     parser.add_argument("--collection", type=Path, help="Additional local PNG simulating the Discord message")
     args = parser.parse_args()
-    profile = sample_profile(args.theme, args.case, args.featured)
+    profile = sample_profile(args.theme, args.case, args.featured, args.legacy)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_bytes(render_profile(profile))
     print(args.output)

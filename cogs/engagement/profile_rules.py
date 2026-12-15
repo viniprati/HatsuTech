@@ -11,6 +11,8 @@ import re
 from datetime import date, datetime, timezone
 from typing import Any
 
+from .profile_legacy import LEGACY, SAO_PAULO, presence_days, ranking_periods
+
 MAIN_GUILD_ID = "609159041499004982"
 SUPPORTER_ROLE_ID = 1512225314502086746
 VIP_ROLE_LABELS = {
@@ -91,6 +93,20 @@ def _earned(profile_doc: Any, achievement_id: str) -> bool:
     return False
 
 
+def has_legacy_activity(profile, chat, voice, guild_id, user_id, today):
+    """Apply the same ownership checks before granting or skipping fallback reads."""
+    if (_doc_belongs(profile, guild_id) and _user_matches(profile, user_id)
+            and any(presence_days(profile, today))):
+        return True
+    # Only the chat counter is tied to one specific Café channel. Unscoped
+    # voice rankings can mix calls from the main and test servers.
+    for doc, unscoped in ((chat, True), (voice, False)):
+        if (_doc_belongs(doc, guild_id, allow_legacy=unscoped) and _user_matches(doc, user_id)
+                and any(ranking_periods(doc, today))):
+            return True
+    return False
+
+
 def _member_xp(guild_doc: Any, user_id: str) -> float | None:
     if not isinstance(guild_doc, dict):
         return None
@@ -137,6 +153,7 @@ def build_profile(
     guild_doc: dict | None = None,
     profile_doc: dict | None = None,
     event_docs=(),
+    legacy_years=(),
     data_available: bool = True,
     now: datetime | None = None,
 ) -> dict:
@@ -207,8 +224,24 @@ def build_profile(
                              "unlocked": unlocked, "current": current if current is not None else 0.0,
                              "target": target, "available": available})
 
+    # Keep legacy separate: only confirmed editions exist in the collection.
+    legacy = []
+    if is_main and real_guild_id == main_guild_id:
+        today = now_utc.astimezone(SAO_PAULO).date()
+        years = set(legacy_years)
+        if db_ok and has_legacy_activity(profile_doc, chat_doc, voice_doc, main_guild_id, user_id, today):
+            years.add(2026)
+        for year, (aid, name, description) in LEGACY.items():
+            saved = _earned(profile_doc, aid)
+            if not saved:
+                if not db_ok or year not in years or year > today.year:
+                    continue
+                newly_unlocked.append(aid)
+            legacy.append({"id": aid, "name": name, "description": description, "unlocked": True})
+
     configured_featured = profile_doc.get("featured") if isinstance(profile_doc, dict) else None
     unlocked_ids = {a["id"] for a in achievements if a["unlocked"]}
+    unlocked_ids.update(a["id"] for a in legacy)
     if isinstance(configured_featured, list):
         featured = list(dict.fromkeys(str(aid) for aid in configured_featured if str(aid) in unlocked_ids))[:3]
     else:
@@ -227,6 +260,6 @@ def build_profile(
         "vip_label": vip_label, "guild_name": guild_name[:64],
         "chat_points": int(chat) if chat is not None else None, "voice_seconds": voice_seconds,
         "eter": int(eter) if eter is not None else None, "essencia": int(essencia) if essencia is not None else None,
-        "bio": bio, "theme": theme, "featured": featured, "achievements": achievements,
+        "bio": bio, "theme": theme, "featured": featured, "achievements": achievements, "legacy": legacy,
         "data_available": bool(data_available), "newly_unlocked": newly_unlocked,
     }

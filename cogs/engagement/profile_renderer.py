@@ -11,6 +11,7 @@ import warnings
 
 from PIL import Image, ImageDraw, ImageFont, ImageOps, UnidentifiedImageError
 
+from .profile_legacy import LEGACY
 from .profile_rules import ACHIEVEMENTS
 
 log = logging.getLogger(__name__)
@@ -18,6 +19,8 @@ ASSETS = Path(__file__).resolve().parents[2] / "assets/profile"
 BADGE_DIR = ASSETS / "badges"
 FONT_DIR = ASSETS / "fonts"
 BADGE_SPECS = {aid: (name, kind, description) for aid, name, description, _, kind in ACHIEVEMENTS}
+LEGACY_NAMES = {aid: name for aid, name, _ in LEGACY.values()}
+PIN_NAMES = {**{aid: spec[0] for aid, spec in BADGE_SPECS.items()}, **LEGACY_NAMES}
 PALETTE = {
     "cafe": dict(bg="#103331", panel="#204B46", rule="#47716B", muted="#BEE1D3", accent="#FFD18B"),
     "sakura": dict(bg="#402139", panel="#60344F", rule="#91617D", muted="#F1D0E1", accent="#FFB4CD"),
@@ -135,9 +138,9 @@ def _brass_frame():
     return frame
 
 
-@lru_cache(maxsize=30)
+@lru_cache(maxsize=3 * len(PIN_NAMES))
 def _badge_image(aid, state):
-    if aid not in BADGE_SPECS:
+    if aid not in PIN_NAMES:
         raise ValueError("unknown profile badge")
     with Image.open(BADGE_DIR / f"{aid}.png") as source:
         icon = source.convert("RGBA")
@@ -159,7 +162,7 @@ def _badge_image(aid, state):
         side = {
             "lenda_do_cafe": 170, "maratonista": 172, "primeiro_gole": 172,
             "presenca_marcante": 176, "criador_da_hatsu": 186, "campeao_de_eventos": 184,
-        }.get(aid, 196)
+        }.get(aid, 178 if aid in LEGACY_NAMES else 196)
         pin = icon.resize((side, side), Image.Resampling.LANCZOS)
         icon = _brass_frame().copy()
         icon.alpha_composite(pin, ((256-side)//2, (256-side)//2))
@@ -172,7 +175,7 @@ def _png(image):
     return out.getvalue()
 
 
-@lru_cache(maxsize=30)
+@lru_cache(maxsize=3 * len(PIN_NAMES))
 def badge_png(aid, state):
     return _png(_badge_image(aid, state).resize((144, 144), Image.Resampling.LANCZOS))
 
@@ -223,14 +226,17 @@ def _stats(profile):
 def _awards(profile):
     unlocked = {a["id"] for a in profile.get("achievements", []) if isinstance(a, dict)
                 and a.get("id") in BADGE_SPECS and a.get("unlocked")}
-    featured = list(dict.fromkeys(aid for aid in profile.get("featured", []) if aid in unlocked))[:3]
+    legacy = {a["id"] for a in profile.get("legacy", []) if isinstance(a, dict)
+              and a.get("id") in LEGACY_NAMES and a.get("unlocked")}
+    eligible = unlocked | legacy
+    featured = list(dict.fromkeys(aid for aid in profile.get("featured", []) if aid in eligible))[:3]
     return len(unlocked), featured
 
 
 def profile_description(profile):
     """Plain attachment description, with the same visibility and fields as the card."""
     count, featured = _awards(profile)
-    names = ", ".join(BADGE_SPECS[aid][0] for aid in featured)
+    names = ", ".join(PIN_NAMES[aid] for aid in featured)
     if not names:
         names = "nenhuma insígnia" if profile.get("data_available", True) else "dados parciais"
     stats = ". ".join(f"{label} {value}" for label, value in _stats(profile))

@@ -9,14 +9,36 @@ import math
 
 from config import MAIN_GUILD_ID
 from database import (
-    eco_users_col, event_col, get_db_failure_generation, guilds_col, is_db_online, msg_col,
-    profiles_col, voice_col,
+    eco_users_col, event_col, get_db_failure_generation, guild_reward_receipts_col, guilds_col, is_db_online, msg_col,
+    profiles_col, vip_col, voice_col,
 )
-from utils import BOT_OWNER_ID, BRT, get_data_guild_id
-from .profile_rules import build_profile
+from utils import BOT_OWNER_ID, get_data_guild_id
+from .profile_legacy import (
+    LEGACY, SAO_PAULO, START, VIP_DATES, listed_years, receipt_query, vip_days,
+)
+from .profile_rules import _earned, build_profile, has_legacy_activity
 
 log = logging.getLogger(__name__)
 MAX_ACTIVITY_CACHE = 10_000
+
+
+def _legacy_years(gid, uid, stored, chat, voice, now):
+    years = listed_years(uid)
+    if (now < START or 2026 in years or _earned(stored, LEGACY[2026][0])
+            or has_legacy_activity(stored, chat, voice, gid, uid, now.astimezone(SAO_PAULO).date())):
+        return years
+    # Both lookups use the _id index and read only evidence of activity.
+    receipt = guild_reward_receipts_col.find_one(receipt_query(gid, now, uid), {"_id": 1})
+    if receipt:
+        years.add(2026)
+        return years
+    owners = vip_col.find({
+        "_id": {"$in": [uid, f"{gid}:{uid}"]}, "guild_id": {"$in": [gid, int(gid)]},
+        "user_id": {"$in": [uid, int(uid), None]},
+    }, VIP_DATES)
+    if any(day for owner in owners for day in vip_days(owner, now)):
+        years.add(2026)
+    return years
 
 
 async def record_event_achievements(guild, scores: dict, *, source: str):
@@ -88,6 +110,8 @@ class ProfileService:
         online = is_db_online() and get_db_failure_generation() == initial_failures
         chat = voice = economy = team = None
         events = []
+        now = datetime.now(timezone.utc)
+        legacy_years = set()
         if online:
             uid = facts["user_id"]
             gid = facts["data_guild_id"]
@@ -96,17 +120,18 @@ class ProfileService:
                 voice = voice_col.find_one({"_id": uid}) or {}
                 team = guilds_col.find_one({"members.user_id": {"$in": [int(uid), uid]}})
                 events = [event_col.find_one({"_id": config}) or {} for config in ("config", "config2")]
+                if facts["guild_id"] == gid:
+                    legacy_years = _legacy_years(gid, uid, stored, chat, voice, now)
             economy = eco_users_col.find_one({"_id": f"{gid}:{uid}"}) or {"guild_id": gid, "user_id": uid}
             online = is_db_online() and get_db_failure_generation() == initial_failures
         profile = build_profile(
             facts, chat_doc=chat, voice_doc=voice, economy_doc=economy,
             guild_doc=team, profile_doc=stored, event_docs=events,
-            data_available=online,
+            data_available=online, now=now, legacy_years=legacy_years,
         )
         profile["persistence_available"] = online
         newly = profile.get("newly_unlocked", [])
         if online and newly:
-            now = datetime.now(timezone.utc)
             # $min keeps the first confirmed observation during concurrent requests.
             result = profiles_col.update_one(
                 {"_id": key},
@@ -140,22 +165,24 @@ class ProfileService:
         if not is_db_online():
             return
         now = now or datetime.now(timezone.utc)
-        day = now.astimezone(BRT).date().isoformat()
+        local_day = now.astimezone(SAO_PAULO).date()
+        day = local_day.isoformat()
         key = f"{member.guild.id}:{member.id}"
         # One successful write per member/day; cap in memory and on disk.
         async with self.activity_lock:
             if self.activity_cache.get(key) == day:
                 return
+            fields = {
+                "guild_id": str(member.guild.id), "user_id": str(member.id),
+                "active_days": {"$slice": [
+                    {"$setUnion": [{"$ifNull": ["$active_days", []]}, [day]]}, 7,
+                ]},
+            }
+            if member.guild.id == MAIN_GUILD_ID and local_day.year == 2026:
+                # Retain proof beyond the seven-day cap. Only /perfil grants the pin.
+                fields["activity_2026"] = {"$ifNull": ["$activity_2026", day]}
             result = await asyncio.to_thread(
-                profiles_col.update_one,
-                {"_id": key},
-                [{"$set": {
-                    "guild_id": str(member.guild.id), "user_id": str(member.id),
-                    "active_days": {"$slice": [
-                        {"$setUnion": [{"$ifNull": ["$active_days", []]}, [day]]}, 7,
-                    ]},
-                }}],
-                upsert=True,
+                profiles_col.update_one, {"_id": key}, [{"$set": fields}], upsert=True,
             )
             if result.acknowledged:
                 self.activity_cache[key] = day

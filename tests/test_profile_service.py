@@ -18,7 +18,9 @@ class ProfileServiceTests(unittest.TestCase):
             "role_ids": [], "server_tag": False,
         }
         self.cols = {}
-        for name in ("profiles_col", "msg_col", "voice_col", "eco_users_col", "guilds_col", "event_col"):
+        self.enterContext(patch.object(service, "listed_years", side_effect=lambda _: set()))
+        for name in ("profiles_col", "msg_col", "voice_col", "eco_users_col", "guilds_col", "event_col",
+                     "guild_reward_receipts_col", "vip_col"):
             col = MagicMock()
             col.find_one.return_value = None
             col.update_one.return_value = SimpleNamespace(acknowledged=True)
