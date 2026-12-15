@@ -1,6 +1,7 @@
 import discord
 from discord import app_commands
-from discord.ext import commands
+from discord.ext import commands, tasks
+import logging
 from discord import ui
 import asyncio
 import time
@@ -10,6 +11,8 @@ from datetime import datetime, timezone
 
 from database import msg_col, voice_col, event_col, vip_col
 from .voice_leaderboard import top_voice
+from .monthly_chat import close_previous_month
+from config import MAIN_GUILD_ID
 
 from utils import AntiSpamSystem, check_owner_or_perm, build_update_pipeline, ensure_guild_interaction, get_brt_keys
 
@@ -311,6 +314,40 @@ class RankSystem(commands.Cog):
         self.voice_sessions = {}
         self.start_time = datetime.now()
         self.chat_spam_system = AntiSpamSystem()
+        self.chat_lock = asyncio.Lock()
+        self.chat_idle = asyncio.Event()
+        self.chat_idle.set()
+        self.chat_writers = 0
+        self.chat_month = None
+
+    async def cog_load(self):
+        self.monthly_close.start()
+
+    def cog_unload(self):
+        self.monthly_close.cancel()
+
+    async def _ensure_month(self, guild, month):
+        if self.chat_month == month:
+            return True
+        # Block new entries only at rollover. All writes admitted in the old
+        # month must finish before we take the official snapshot.
+        await self.chat_idle.wait()
+        if guild.unavailable or not await asyncio.to_thread(close_previous_month, guild, month):
+            logging.getLogger(__name__).warning("chat_month_pending month=%s", month)
+            return False
+        self.chat_month = month
+        return True
+
+    @tasks.loop(minutes=1)
+    async def monthly_close(self):
+        guild = self.bot.get_guild(MAIN_GUILD_ID)
+        if guild is not None:
+            async with self.chat_lock:
+                await self._ensure_month(guild, get_brt_keys()["month"])
+
+    @monthly_close.before_loop
+    async def before_monthly_close(self):
+        await self.bot.wait_until_ready()
 
     @commands.Cog.listener()
     async def on_message(self, message):
@@ -321,6 +358,25 @@ class RankSystem(commands.Cog):
         if self.chat_spam_system.is_spamming((message.guild.id, message.author.id)):
             return
 
+        if message.guild.id != MAIN_GUILD_ID:
+            return
+        await self.bot.wait_until_ready()
+        # The timer and the first message share this barrier. Pin the time keys
+        # so a write started before midnight cannot reset the new bucket.
+        async with self.chat_lock:
+            keys = get_brt_keys()
+            if not await self._ensure_month(message.guild, keys["month"]):
+                return
+            self.chat_writers += 1
+            self.chat_idle.clear()
+        try:
+            await self._score_chat(message, keys)
+        finally:
+            self.chat_writers -= 1
+            if not self.chat_writers:
+                self.chat_idle.set()
+
+    async def _score_chat(self, message, keys):
         uid = str(message.author.id)
         bonus_percent = get_member_score_bonus_percent(message.author)
         doc = await asyncio.to_thread(msg_col.find_one, {"_id": uid}) or {}
@@ -329,7 +385,7 @@ class RankSystem(commands.Cog):
         await asyncio.to_thread(
             msg_col.update_one,
             {"_id": uid},
-            build_update_pipeline("count", gain),
+            build_update_pipeline("count", gain, keys=keys),
             upsert=True
         )
         if bonus_percent > 0:

@@ -341,6 +341,8 @@ eco_admin_logs_col = ResilientCollection("eco_admin_logs")
 eco_vip_transactions_col = ResilientCollection("eco_vip_transactions")
 admin_audit_logs_col = ResilientCollection("admin_audit_logs")
 profiles_col = ResilientCollection("member_profiles")
+profile_finals_col = ResilientCollection("profile_finals")
+guild_contributions_col = ResilientCollection("guild_contributions")
 guild_history_col = ResilientCollection("guild_history")
 guild_reward_receipts_col = ResilientCollection("guild_reward_receipts")
 
@@ -353,6 +355,16 @@ def _initialize_indexes():
         specs = {
             "guild_history": [
                 ([("guild_id", 1), ("updated_at", -1)], "guild_history_guild_updated"),
+                ([("guild_id", 1), ("type", 1)], "guild_history_funding"),
+            ],
+            "guild_contributions": [
+                ([("server_id", 1), ("user_id", 1)], "contributions_server_member"),
+            ],
+            "profile_finals": [
+                ([("guild_id", 1), ("winners", 1)], "profile_finals_winners"),
+            ],
+            "contador": [
+                ([("stats_monthly.key", 1), ("stats_monthly.value", -1), ("_id", 1)], "chat_month_rank"),
             ],
             "member_profiles": [
                 ([("guild_id", 1), ("user_id", 1)], "member_profiles_guild_user"),

@@ -1,5 +1,6 @@
 from __future__ import annotations
 from ..cog import *
+from ..monthly_chat import monthly_leaders
 
 
 async def execute(self, it: discord.Interaction, periodo: Choice[str] = None):
@@ -22,14 +23,28 @@ async def execute(self, it: discord.Interaction, periodo: Choice[str] = None):
         display_val = sort_target
         title_suf = f"{periodo.name}"
 
-    lb = await asyncio.to_thread(lambda: list(msg_col.find(query).sort(sort_target, -1).limit(50)))
+    if mode == "monthly":
+        leaders = await asyncio.to_thread(monthly_leaders, it.guild, keys["month"])
+        lines = [f"**{i}.** {member.mention} — `{fmt_rank_score(score)} pts`"
+                 for i, (member, score) in enumerate(leaders, 1)]
+    else:
+        lb = await asyncio.to_thread(lambda: list(msg_col.find(query).sort(sort_target, -1).limit(50)))
+        lines = _rank_lines(lb, it.guild, display_val)
+
+    desc = "\n".join(lines) if lines else "🦗 Nenhum membro atual pontuou neste período ainda."
+    embed = discord.Embed(title=f"🏆 Rank Chat - {title_suf}", description=desc, color=discord.Color.purple())
+    embed.set_footer(text="Reset automático às 00:00 (Brasília)")
+    await it.followup.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+
+
+def _rank_lines(lb, guild, display_val):
     lines = []
     for u in lb:
         try:
             uid = int(u["_id"])
         except (KeyError, TypeError, ValueError):
             continue
-        member = it.guild.get_member(uid)
+        member = guild.get_member(uid)
         if member is None:
             continue
         val = u
@@ -46,7 +61,4 @@ async def execute(self, it: discord.Interaction, periodo: Choice[str] = None):
         if len(lines) >= 10:
             break
 
-    desc = "\n".join(lines) if lines else "🦗 Nenhum membro atual pontuou neste período ainda."
-    embed = discord.Embed(title=f"🏆 Rank Chat - {title_suf}", description=desc, color=discord.Color.purple())
-    embed.set_footer(text="Reset automático às 00:00 (Brasília)")
-    await it.followup.send(embed=embed)
+    return lines

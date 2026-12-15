@@ -1,6 +1,6 @@
 from __future__ import annotations
 from ..cog import *
-from pymongo import ReturnDocument
+from ..event_final import close_event
 from utils import ensure_db_online
 
 
@@ -9,10 +9,7 @@ async def execute(self, it):
         return
     await it.response.defer(ephemeral=True)
     closed = await asyncio.to_thread(
-        event_col.find_one_and_update,
-        {"_id": "config", "active": True},
-        [{"$set": {"active": False, "last_event_scores": {"$ifNull": ["$current_scores", {}]}}}],
-        return_document=ReturnDocument.AFTER,
+        close_event, event_col, {"_id": "config", "active": True}, it.guild.id,
     )
     if not closed:
         return await it.edit_original_response(content="Não foi possível encerrar o evento; confira se há um evento ativo e tente novamente.")
