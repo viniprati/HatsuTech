@@ -1,4 +1,4 @@
-"""Draw the ten Animes Café enamel pins in SVG and PNG from one set of paths."""
+"""Draw the Animes Café enamel pins in SVG and PNG from one set of paths."""
 from __future__ import annotations
 
 import math
@@ -40,7 +40,40 @@ def geometry(aid):
     def paint(color, *points):
         shape(color, *points, stroke=None, width=0)
 
-    if aid == "lenda_do_cafe":  # First anniversary cake
+    if aid in LEGACY_IDS:
+        # Commemorative cup and a broad ivory date plaque. The digits are
+        # paths too, so SVG and PNG need no font lookup at thumbnail size.
+        year = aid[-4:]
+        enamel, shade = (ROSE, RED) if year == "2025" else (MINT, TEAL)
+        shape(GOLD, (17, 42), (47, 42), (46, 54), (32, 59), (18, 54))
+        paint(ORANGE, (32, 44), (45, 44), (44.5, 53), (32, 57))
+        paint(CREAM, (28, 51), (36, 51), (32, 54.5))
+        handle = [(46, 16), (60, 12, 55, 23), (53, 28, 45, 28)]
+        line(*handle, width=9)
+        line(*handle, color=GOLD, width=3)
+        shape(enamel, (13, 13), (49, 13), (49, 29, 39, 34), (23, 34), (13, 29, 13, 13))
+        paint(shade, (18, 25), (40, 29, 47, 16), (48, 26, 39, 31), (22, 31))
+        shape("#89442F", (13, 13), (13, 7, 31, 7), (49, 7, 49, 13),
+              (49, 18, 31, 18), (13, 18, 13, 13), width=2.5)
+        line((21, 12), (24, 10.5, 29, 11), color=CREAM, width=2)
+        line((19, 19), (20, 23), color=GLINT, width=2.5)
+        shape(GOLD, *star(32, 24, 6), width=2)
+        shape(CREAM, (10, 28.5), (54, 28.5), (58, 32.5), (58, 44.5), (54, 48.5),
+              (10, 48.5), (6, 44.5), (6, 32.5))
+        for x, digit in zip((11, 22.5, 34, 45.5), year):
+            if digit == "2":
+                line((x, 35), (x+1, 31, x+5, 33), (x+9, 35, x+5, 39),
+                     (x, 44), (x+7, 44))
+            elif digit == "0":
+                line((x, 39), (x, 32.5, x+3.5, 32.5), (x+7, 32.5, x+7, 39),
+                     (x+7, 44, x+3.5, 44), (x, 44, x, 39))
+            elif digit == "5":
+                line((x+7, 33), (x+1, 33), (x, 38), (x+8, 36, x+7, 41),
+                     (x+6, 46, x, 43))
+            else:
+                line((x+6, 33), (x, 32, x, 40), (x, 44, x+3.5, 44), (x+7, 44, x+7, 41),
+                     (x+7, 36, x, 39))
+    elif aid == "lenda_do_cafe":  # First anniversary cake
         shape(GOLD, *star(32, 14, 9))
         paint(ORANGE, (32, 14), (38, 13), (35, 15), (36, 19), (32, 17))
         line((32, 22), (32, 29), width=4)
@@ -223,15 +256,16 @@ def build_badge(aid):
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    for aid in IDS:
+    for aid in (*IDS, *LEGACY_IDS):
         svg, image = build_badge(aid)
         (OUT / f"{aid}.svg").write_text(svg, encoding="utf-8", newline="\n")
         image.save(OUT / f"{aid}.png", optimize=True)
-    print(f"Built {len(IDS)} SVG/PNG badge pairs in {OUT}")
+    print(f"Built {len(IDS) + len(LEGACY_IDS)} SVG/PNG badge pairs in {OUT}")
 
 
 IDS = ("lenda_do_cafe", "cafeinado", "voz_do_cafe", "criador_da_hatsu", "maratonista",
        "primeiro_gole", "presenca_marcante", "alma_da_guilda", "campeao_de_eventos", "apoiador_do_cafe")
+LEGACY_IDS = ("legado_do_cafe_2025", "legado_do_cafe_2026")
 
 if __name__ == "__main__":
     main()
