@@ -9,6 +9,7 @@ import platform
 from datetime import datetime, timezone
 
 from database import msg_col, voice_col, event_col, vip_col
+from .voice_leaderboard import top_voice
 
 from utils import AntiSpamSystem, check_owner_or_perm, build_update_pipeline, ensure_guild_interaction, get_brt_keys
 
@@ -139,8 +140,8 @@ class AdminDashboardView(ui.View):
         voice_total = await asyncio.to_thread(self._sum_global_metric, voice_col, "time")
         top_chat_today = await asyncio.to_thread(msg_col.find_one, {"stats_daily.key": day_key}, sort=[("stats_daily.value", -1)])
         top_chat_global = await asyncio.to_thread(msg_col.find_one, {}, sort=[("count", -1)])
-        top_voice_today = await asyncio.to_thread(voice_col.find_one, {"stats_daily.key": day_key}, sort=[("stats_daily.value", -1)])
-        top_voice_global = await asyncio.to_thread(voice_col.find_one, {}, sort=[("time", -1)])
+        top_voice_today = await top_voice(guild, {"stats_daily.key": day_key}, "stats_daily.value")
+        top_voice_global = await top_voice(guild)
 
         self.snapshot = {
             "day_key": day_key,
@@ -243,7 +244,8 @@ class AdminDashboardView(ui.View):
             e.add_field(name="🔥 Canal + Ativo", value=f"{max_ch.mention} ({max_c} on)", inline=False)
         top_global = snap["top_voice_global"]
         if top_global:
-            e.add_field(name="🌟 Top Global Voz", value=f"<@{top_global['_id']}>\nTempo: `{self._fmt_duration(top_global.get('time', 0))}`", inline=False)
+            member, seconds = top_global
+            e.add_field(name="🌟 Top Global Voz", value=f"{member.mention}\nTempo: `{self._fmt_duration(seconds)}`", inline=False)
         await interaction.edit_original_response(embed=e, view=self)
 
     @ui.button(label="💎 Gestão VIP", style=discord.ButtonStyle.success, emoji="👑", row=1)
@@ -339,6 +341,8 @@ class RankSystem(commands.Cog):
 
     @commands.Cog.listener()
     async def on_voice_state_update(self, member, before, after):
+        if member.bot:
+            return
         uid = str(member.id)
         if after.channel and not before.channel:
             self.voice_sessions[uid] = time.time()

@@ -1,5 +1,9 @@
 from __future__ import annotations
-from ..cog import *
+import discord
+from discord.app_commands import Choice
+
+from utils import ensure_guild_interaction, get_brt_keys
+from ..voice_leaderboard import voice_leaders
 
 
 async def execute(self, it: discord.Interaction, periodo: Choice[str] = None):
@@ -12,44 +16,21 @@ async def execute(self, it: discord.Interaction, periodo: Choice[str] = None):
     if mode == "global":
         sort_target = "time"
         query = {}
-        display_val = "time"
         title_suf = "Global 🌍"
     else:
         key_map = {"daily": "day", "weekly": "week", "monthly": "month"}
         current_key = keys[key_map[mode]]
         query = {f"stats_{mode}.key": current_key}
         sort_target = f"stats_{mode}.value"
-        display_val = sort_target
         title_suf = f"{periodo.name}"
 
-    lb = await asyncio.to_thread(lambda: list(voice_col.find(query).sort(sort_target, -1).limit(50)))
-    lines = []
-    for u in lb:
-        try:
-            uid = int(u["_id"])
-        except (KeyError, TypeError, ValueError):
-            continue
-        member = it.guild.get_member(uid)
-        if member is None:
-            continue
-        val = u
-        try:
-            if "." in display_val:
-                for k in display_val.split("."): val = val[k]
-            else:
-                val = val[display_val]
-        except: val = 0
-        seconds = int(val)
-        if seconds <= 0:
-            continue
-        h = seconds // 3600
-        m = (seconds % 3600) // 60
-        i = len(lines) + 1
-        lines.append(f"**{i}.** {member.mention} — `{h}h {m}m`")
-        if len(lines) >= 10:
-            break
+    leaders = await voice_leaders(it.guild, query, sort_target)
+    lines = [
+        f"**{i}.** {member.mention} — `{seconds // 3600}h {(seconds % 3600) // 60}m`"
+        for i, (member, seconds) in enumerate(leaders, start=1)
+    ]
 
     desc = "\n".join(lines) if lines else "🦗 Nenhum membro atual ficou em call neste período."
     embed = discord.Embed(title=f"🎙️ Rank Voz - {title_suf}", description=desc, color=discord.Color.green())
     embed.set_footer(text="Reset automático às 00:00 (Brasília)")
-    await it.followup.send(embed=embed)
+    await it.followup.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())

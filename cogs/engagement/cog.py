@@ -9,7 +9,7 @@ import traceback
 log = logging.getLogger(__name__)
 
 try:
-    from database import vip_col, msg_col, voice_col, event_col
+    from database import vip_col, msg_col, event_col
 except ImportError as e:
     log.error(f"Erro crítico ao carregar banco de dados no módulo engagement: {e}")
 
@@ -22,6 +22,7 @@ except ImportError:
 
 from utils import check_owner_or_perm, ensure_db_online, ensure_guild_interaction, has_full_access, is_allowed_guild
 from .profile_service import ProfileService
+from ..ranks.voice_leaderboard import top_voice
 from config import CHAT_COUNT_CHANNEL_ID
 
 FUSO_BRT = timezone(timedelta(hours=-3))
@@ -625,8 +626,8 @@ class Engagement(commands.Cog):
             if top_chat and str(top_chat["_id"]) == str(member.id):
                 badges.append("💬 **Top #1 Chat Global**")
 
-            top_voice = await asyncio.to_thread(voice_col.find_one, {}, sort=[("time", -1)])
-            if top_voice and str(top_voice["_id"]) == str(member.id):
+            leader = await top_voice(member.guild)
+            if leader and leader[0].id == member.id:
                 badges.append("🎙️ **Top #1 Voz Global**")
 
             if member.joined_at:
