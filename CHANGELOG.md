@@ -5,13 +5,30 @@ arquivo. O projeto segue [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-15
+
 ### Added
 
+- insígnias Legado do Café de 2025 e 2026, com seção privada em **Ver conquistas**
+  e opção de destaque sem alterar o total de dez conquistas regulares.
+- relatório de cobertura dos registros de atividade de 2026, sem exibir IDs.
 - avisos administrativos por DM quando um cargo VIP pessoal passa do limite
   de membros, incluindo vagas extras, com lembretes ao dono a cada minuto
   enquanto o excesso continuar e verificação de excessos existentes.
 - doações de Essências para a reserva de vagas da guilda. O líder confirma a
   compra usando primeiro a reserva e complementa com seu saldo pessoal.
+
+### Changed
+
+- o cartão do `/perfil` dá mais espaço ao avatar, ao nome e à bio nos temas
+  Café, Sakura e Meia-noite. As insígnias em destaque recebem moldura dourada.
+- **Ver conquistas** organiza metas, progresso e insígnias obtidas.
+  **Destacar insígnias** abre com a seleção atual e permite remover todos os destaques.
+
+### Fixed
+
+- bots deixam de acumular tempo de voz e de ocupar posições no ranking,
+  inclusive quando têm registros antigos.
 
 ## [1.2.1] - 2026-11-21
 
@@ -123,3 +140,4 @@ Primeira versao de codigo formalmente identificada e publicada na branch
 [1.0.4]: https://github.com/viniprati/HatsuTech/compare/v1.0.3...v1.0.4
 [1.1.0]: https://github.com/viniprati/HatsuTech/compare/v1.0.4...v1.1.0
 [1.2.1]: https://github.com/viniprati/HatsuTech/compare/99210aa...b433ba7
+[1.3.0]: https://github.com/viniprati/HatsuTech/compare/fa64347...2e0c8fd
