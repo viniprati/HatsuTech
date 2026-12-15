@@ -1,4 +1,5 @@
 import asyncio
+import json
 import os
 import unittest
 from types import SimpleNamespace
@@ -11,6 +12,8 @@ os.environ["MONGO_URI"] = ""
 from cogs.engagement.commands import perfil_command as command
 from cogs.engagement.cog import Engagement
 from cogs.engagement import profile_renderer
+from cogs.engagement.profile_rules import ACHIEVEMENT_IDS
+from scripts.preview_profile import sample_profile
 
 
 class ProfileCommandTests(unittest.IsolatedAsyncioTestCase):
@@ -24,8 +27,8 @@ class ProfileCommandTests(unittest.IsolatedAsyncioTestCase):
         asset = MagicMock()
         asset.read = AsyncMock(return_value=b"avatar")
         self.user.display_avatar.with_size.return_value.with_static_format.return_value = asset
-        self.it = SimpleNamespace(user=self.user, guild=self.guild, guild_id=self.guild.id,
-            response=SimpleNamespace(send_message=AsyncMock(), defer=AsyncMock()),
+        self.it = SimpleNamespace(id=1, user=self.user, guild=self.guild, guild_id=self.guild.id,
+            response=SimpleNamespace(send_message=AsyncMock(), send_modal=AsyncMock(), defer=AsyncMock()),
             edit_original_response=AsyncMock(), followup=SimpleNamespace(send=AsyncMock()))
         self.profile = {"achievements": [], "data_available": True, "persistence_available": True}
         self.cog = SimpleNamespace(profile_render_slots=asyncio.Semaphore(2), profiles=SimpleNamespace(
@@ -79,13 +82,135 @@ class ProfileCommandTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(self.render.call_args.args[1])
         self.assertIn("indisponíveis", self.it.edit_original_response.call_args.kwargs["content"])
 
-    async def test_other_member_cannot_use_profile_buttons_or_select(self):
-        self.it.user = SimpleNamespace(id=99)
-        view = command.ProfileView(self.cog, 42, self.guild.id, self.profile)
-        self.assertFalse(await view.interaction_check(self.it))
-        selection = command.FeaturedSelect(self.cog, 42, self.guild.id,
-                                          [{"id": "cafeinado", "name": "Cafeinado", "unlocked": True}])
-        await selection.callback(self.it)
+    def panel(self, **kwargs):
+        return command.ProfileView(self.cog, 42, self.guild.id, sample_profile(**kwargs))
+
+    async def test_other_member_or_guild_cannot_use_buttons_or_modal(self):
+        panel = self.panel()
+        modal = command.FeaturedModal(panel)
+        for uid, gid in ((99, self.guild.id), (42, 999)):
+            self.it.user, self.it.guild_id = SimpleNamespace(id=uid), gid
+            self.assertFalse(await panel.interaction_check(self.it))
+            self.assertFalse(await modal.interaction_check(self.it))
+            self.assertTrue(self.it.response.send_message.call_args.kwargs["ephemeral"])
+        self.cog.profiles.save_settings.assert_not_called()
+
+    async def test_private_collection_is_one_message_with_ten_matching_attachments(self):
+        panel = self.panel()
+        await panel.achievements.callback(self.it)
+        self.it.response.defer.assert_awaited_once_with(ephemeral=True, thinking=True)
+        self.it.edit_original_response.assert_awaited_once()
+        args = self.it.edit_original_response.call_args.kwargs
+        with discord.http.handle_message_parameters(**args) as params:
+            data = json.loads(params.multipart[0]["value"])
+            self.assertTrue(data["flags"] & (1 << 15))
+            self.assertEqual(data["allowed_mentions"]["parse"], [])
+            files = {a["filename"] for a in data["attachments"]}
+            self.assertEqual(files, {f"{aid}.png" for aid in ACHIEVEMENT_IDS})
+            sections = [c for c in data["components"] if c["type"] == 9]
+            self.assertEqual(len(sections), 10)
+            for section in sections:
+                name = section["accessory"]["media"]["url"].removeprefix("attachment://")
+                self.assertIn(name, files)
+                badge = next(b for b in panel.profile["achievements"] if b["id"] == name[:-4])
+                text = section["components"][0]["content"]
+                self.assertIn(badge["name"], text)
+                self.assertIn(badge["description"], text)
+                if badge["id"] in panel.profile["featured"]:
+                    self.assertIn("Em destaque", text)
+
+    async def test_collection_totals_groups_and_mobile_text(self):
+        for case, count in (("empty", 0), ("partial", 6), ("full", 10), ("offline", 2)):
+            with self.subTest(case=case):
+                panel = self.panel(case=case)
+                view = command.collection_view(panel.profile, artwork=True)
+                self.assertLessEqual(view.total_children_count, 40)
+                self.assertLessEqual(view.content_length(), 4000)
+                text = "\n".join(c.content for c in view.walk_children() if isinstance(c, discord.ui.TextDisplay))
+                self.assertIn(f"{count} de 10", text)
+                self.assertEqual(text.count("Desbloqueada"), count)
+                self.assertEqual("Suas insígnias" in text, count > 0)
+                for badge in panel.profile["achievements"]:
+                    self.assertEqual(text.count(f"**{badge['name']}**"), 1)
+                if case == "empty":
+                    self.assertIn("0 de 10.000 pontos", text)
+                    self.assertIn("0 de 7 dias", text)
+                if case == "partial":
+                    self.assertIn("5 de 7 dias", text)
+                    self.assertIn("770,5 de 1.000 h", text)
+                    self.assertLess(text.index("Maratonista"), text.index("Presença Marcante"))
+                if case == "full":
+                    self.assertNotIn("Para desbloquear", text)
+                    self.assertNotIn("Dados indisponíveis", text)
+                if case == "offline":
+                    self.assertIn("Dados indisponíveis", text)
+                    self.assertNotIn("0 de 7 dias", text)
+                    self.assertNotIn("0 de 10.000 pontos", text)
+
+    async def test_collection_falls_back_to_private_navigable_text(self):
+        panel = self.panel()
+        with patch.object(command, "badge_png", side_effect=OSError):
+            await panel.achievements.callback(self.it)
+        args = self.it.edit_original_response.call_args.kwargs
+        self.assertEqual(args["attachments"], [])
+        texts = [item.content for item in args["view"].children if isinstance(item, discord.ui.TextDisplay)]
+        for badge in panel.profile["achievements"]:
+            self.assertTrue(any(badge["description"] in t for t in texts))
+
+    async def test_modal_preselects_current_order_and_allows_clearing(self):
+        for n in range(4):
+            panel = self.panel(featured=n)
+            await panel.feature.callback(self.it)
+            modal = self.it.response.send_modal.call_args.args[0]
+            label = modal.to_dict()["components"][1]
+            select = label["component"]
+            self.assertEqual((select["min_values"], select["max_values"]), (0, 3))
+            self.assertFalse(select["required"])
+            self.assertNotIn("disabled", select)
+            self.assertIn("desmarque tudo", label["description"])
+            self.assertEqual([o["value"] for o in select["options"] if o["default"]], panel.profile["featured"])
+            self.assertEqual(len(select["options"]), 6)
+            self.assertTrue(await modal.interaction_check(self.it))
+
+    async def test_modal_saves_only_featured_and_reopens_with_last_confirmed_selection(self):
+        panel = self.panel()
+        for ids in (["voz_do_cafe", "cafeinado"], []):
+            modal = command.FeaturedModal(panel)
+            modal.select._handle_submit(self.it, {"values": ids}, {})
+            await modal.on_submit(self.it)
+            self.it.response.defer.assert_awaited_with(ephemeral=True, thinking=True)
+            self.cog.profiles.save_settings.assert_called_with(self.guild.id, 42, {"featured": ids})
+            self.assertEqual([o.value for o in command.FeaturedModal(panel).select.options if o.default], ids)
+            result = self.it.edit_original_response.call_args.kwargs
+            self.assertIn("Voz do Café" if ids else "removidos", result["content"])
+            self.assertFalse(result["allowed_mentions"].everyone)
+            self.assertNotIn("view", result)
+
+    async def test_modal_rejects_locked_forged_duplicate_and_too_many(self):
+        panel = self.panel()
+        for ids in (["maratonista"], ["unknown"], ["cafeinado"] * 2, list(ACHIEVEMENT_IDS[:4])):
+            modal = command.FeaturedModal(panel)
+            modal.select._handle_submit(self.it, {"values": ids}, {})
+            await modal.on_submit(self.it)
+            self.assertTrue(self.it.response.send_message.call_args.kwargs["ephemeral"])
+        self.cog.profiles.save_settings.assert_not_called()
+
+    async def test_failed_modal_write_keeps_previous_defaults(self):
+        panel = self.panel()
+        original = panel.profile["featured"].copy()
+        self.cog.profiles.save_settings.return_value = False
+        modal = command.FeaturedModal(panel)
+        modal.select._handle_submit(self.it, {"values": []}, {})
+        await modal.on_submit(self.it)
+        self.assertIn("Não consegui salvar", self.it.edit_original_response.call_args.kwargs["content"])
+        self.assertEqual(panel.profile["featured"], original)
+
+    async def test_empty_or_unavailable_selection_has_private_guidance(self):
+        for case, hint in (("empty", "Primeiro Gole"), ("offline", "novamente")):
+            await self.panel(case=case).feature.callback(self.it)
+            self.assertIn(hint, self.it.response.send_message.call_args.args[0])
+            self.assertTrue(self.it.response.send_message.call_args.kwargs["ephemeral"])
+        self.it.response.send_modal.assert_not_awaited()
         self.cog.profiles.save_settings.assert_not_called()
 
     def test_registered_command_is_guild_only_and_has_cooldown(self):

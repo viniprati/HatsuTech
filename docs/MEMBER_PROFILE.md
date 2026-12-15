@@ -1,21 +1,33 @@
 # Perfil do Café
 
 `/perfil` mostra o cartão do próprio autor. Não aceita outro usuário como alvo.
-A resposta é privada por padrão; `publico:True` compartilha o cartão no canal.
+A resposta é privada por padrão. `publico:True` compartilha o cartão no canal.
 O cartão público contém nome, avatar, ingresso, VIP, guilda, pontos, saldos,
-descrição e conquistas. O próprio membro decide compartilhá-lo.
+descrição, total de conquistas e até três insígnias em destaque. A descrição
+acessível do anexo repete os dados do cartão. A coleção e a edição dos destaques
+continuam privadas mesmo quando o membro compartilha o cartão.
 
 ## Personalização
 
-- `tema`: Café, Sakura ou Meia-noite, com cores e contraste próprios.
-- `sobre`: descrição de até 100 caracteres; um espaço limpa a descrição salva.
-- Botão **Ver conquistas**: requisitos e progresso em resposta privada.
-- Botão **Destacar insígnias**: seleciona até três insígnias desbloqueadas;
-  selecionar nenhuma remove os destaques. Reabra `/perfil` para atualizar o cartão.
+- Em `tema`, escolha Café, Sakura ou Meia-noite.
+- Em `sobre`, escreva até 100 caracteres. Um espaço limpa a descrição salva.
+- **Ver conquistas** abre as dez insígnias em uma mensagem com rolagem.
+  As metas pendentes aparecem primeiro. Depois vêm as desbloqueadas, começando
+  pelos destaques, e as que estão sem dados. A lista mostra os requisitos e o
+  estado em texto, inclusive quando não é possível anexar as miniaturas.
+  Metas numéricas mostram quanto já foi atingido. As horas são arredondadas
+  para baixo em décimos para não antecipar um desbloqueio.
+- **Destacar insígnias** abre um formulário com a seleção atual. Escolha até
+  três insígnias desbloqueadas e envie para salvar. Desmarque todas e envie para
+  remover os destaques. Fechar sem enviar mantém a seleção. A confirmação é
+  privada e a mudança aparece no próximo `/perfil`. Cartões anteriores permanecem
+  intactos. Sem preferência salva, o cartão usa as três primeiras desbloqueadas.
+  Uma seleção vazia salva continua vazia.
 
 Há um intervalo de vinte segundos por membro/servidor e no máximo dois cartões
 em geração simultânea. Os botões expiram em até três minutos e só aceitam o
-autor. Não há concessão de cargos, prêmios econômicos ou notificações por DM.
+autor. O formulário expira em dois minutos e também valida o autor e o servidor.
+Não há concessão de cargos, prêmios econômicos ou notificações por DM.
 
 ## Critérios das dez insígnias
 
@@ -75,19 +87,36 @@ Registros com IDs explícitos de outro usuário/servidor são descartados.
 Se qualquer leitura falhar, os números do banco aparecem como indisponíveis e
 novas conquistas baseadas nesses dados não são concedidas. Uma leitura confirmada
 sem registro de contador/saldo representa um usuário ainda sem pontuação/saldo
-inicializado e aparece como zero, sem criar documentos de economia. Falhas de
-gravação nunca são apresentadas como personalização salva.
+inicializado e aparece como zero, sem criar documentos de economia. Durante uma
+falha de leitura, o total inclui apenas conquistas confirmadas e o formulário
+fica indisponível para evitar sobrescrever preferências desconhecidas. Falhas
+de gravação nunca são apresentadas como personalização salva.
 
 ## Arte e operação
 
 As dez fontes SVG e PNGs transparentes estão em `assets/profile/badges/`.
 `python scripts/build_profile_assets.py` reconstrói ambos a partir das mesmas
 geometrias com Pillow. Montserrat e sua licença OFL estão em `assets/profile/fonts/`.
-Não há chamada a uma IA ou serviço de imagem na execução do bot.
+As cenas em `assets/profile/themes/` e o avatar padrão `assets/profile/guest.jpg`
+foram ilustrados com ImageGen. Não há chamada a uma IA ou serviço de imagem
+na execução do bot. O cache armazena somente arte do projeto e fontes.
+
+O painel usa `LayoutView`, `Section` e `Thumbnail` do discord.py 2.7.1. Com dez
+itens, usa até 37 componentes e dez anexos. A edição usa um seletor opcional
+dentro de um formulário para permitir rever a escolha antes de enviar.
 
 `python scripts/preview_profile.py --theme sakura` gera uma prévia fictícia em
-`scripts/output/profile_preview.png`. Essa pasta já é ignorada pelo Git. O
-renderer recebe somente bytes de avatar obtidos do Asset do Discord, limita
+`scripts/output/profile_preview.png`. Escolha `--theme cafe|sakura|midnight`,
+`--case empty|partial|full|offline` e `--featured 0|1|2|3`. Para gerar também
+uma simulação da coleção em largura de celular, execute
+
+```bash
+python scripts/preview_profile.py --theme midnight --case partial --featured 2 --output scripts/output/midnight.png --collection scripts/output/conquistas.png
+```
+
+A simulação usa o texto e os anexos do painel real. A tipografia e as quebras de
+linha dependem do cliente do Discord. A pasta de saída é ignorada pelo Git.
+O renderer recebe somente bytes de avatar obtidos do Asset do Discord, limita
 tamanho e dimensões e usa uma imagem padrão quando o avatar não puder ser lido.
 Não aceita URL de imagem, upload de fundo ou caminho arbitrário pelo comando.
 

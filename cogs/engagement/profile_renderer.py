@@ -1,4 +1,4 @@
-"""Portable Pillow renderer for the Animes Café member card; no network I/O."""
+"""Offline Pillow renderer for the Animes Café membership card and collection pins."""
 from __future__ import annotations
 
 from functools import lru_cache
@@ -14,19 +14,21 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps, UnidentifiedImageError
 from .profile_rules import ACHIEVEMENTS
 
 log = logging.getLogger(__name__)
-ROOT = Path(__file__).resolve().parents[2]
-# parents[0]=engagement, [1]=cogs, [2]=repository.
-BADGE_DIR = ROOT / "assets/profile/badges"
-FONT_DIR = ROOT / "assets/profile/fonts"
+ASSETS = Path(__file__).resolve().parents[2] / "assets/profile"
+BADGE_DIR = ASSETS / "badges"
+FONT_DIR = ASSETS / "fonts"
 BADGE_SPECS = {aid: (name, kind, description) for aid, name, description, _, kind in ACHIEVEMENTS}
 PALETTE = {
-    "cafe": {"bg": "#102c36", "panel": "#173b45", "accent": "#94dcc7", "warm": "#efc58d", "line": "#31545d"},
-    "sakura": {"bg": "#322b41", "panel": "#43374f", "accent": "#ecb4c8", "warm": "#e9cea1", "line": "#63546f"},
-    "midnight": {"bg": "#182638", "panel": "#21364c", "accent": "#aacbf0", "warm": "#d7c7ee", "line": "#3e5671"},
+    "cafe": dict(bg="#133634", paper="#FFF0D6", ink="#193936", muted="#C8DECF", accent="#FFCF83", tint="#37665B"),
+    "sakura": dict(bg="#46273F", paper="#FFEAF1", ink="#48253A", muted="#EACFDC", accent="#FFB5C9", tint="#904468"),
+    "midnight": dict(bg="#111E42", paper="#E6EEFF", ink="#172750", muted="#C4D2F0", accent="#99D9FF", tint="#455C99"),
 }
-TEXT = "#edf3ed"
-MUTED = "#a6bdc0"
-SIZE = (1400, 1000)
+TEXT = "#FFF9EF"
+STATS_HEIGHT = 260
+HIGHLIGHTS_HEIGHT = 246
+SIZE = (1000, 574 + STATS_HEIGHT + HIGHLIGHTS_HEIGHT)
+BIO_LINE = 43
+AVATAR_SIZE = (260, 260)
 MAX_AVATAR_BYTES = 2_000_000
 MAX_AVATAR_PIXELS = 4_000_000
 
@@ -44,43 +46,37 @@ def _safe(value, limit=100):
 def _fit(text, size, width, bold=False):
     text = _safe(text, 200)
     font = _font(size, bold)
-    while size > 12 and font.getlength(text) > width:
+    # Keep long display names legible instead of shrinking a whole line to a few pixels.
+    minimum = min(size, 32)
+    while size > minimum and font.getlength(text) > width:
         size -= 1
         font = _font(size, bold)
-    while text and font.getlength(text) > width:
-        text = text[:-1]
+    if font.getlength(text) > width:
+        while text and font.getlength(text + "…") > width:
+            text = text[:-1]
+        text = text.rstrip() + "…"
     return text, font
 
 
-def _text(draw, xy, text, size, fill=TEXT, width=1000, bold=False, center=False):
+def _text(draw, xy, text, size, fill=TEXT, width=900, bold=False, anchor="lm"):
     text, font = _fit(text, size, width, bold)
-    x, y = xy
-    if center:
-        x -= font.getlength(text) / 2
-    draw.text((round(x), y), text, fill=fill, font=font)
+    draw.text(xy, text, fill=fill, font=font, anchor=anchor)
 
 
-def _wrap(text, width, size=16, max_lines=3):
+def _wrap(text, width, size=34):
     font = _font(size)
-    lines, line = [], ""
-    for word in _safe(text, 100).split():
-        candidate = f"{line} {word}".strip()
-        if font.getlength(candidate) <= width:
-            line = candidate
-            continue
-        if line and font.getlength(candidate) > width:
-            lines.append(line)
-            line = ""
-        for char in word:
-            if font.getlength(line + char) > width:
-                lines.append(line)
-                line = ""
-            line += char
-    if line:
-        lines.append(line)
-    if len(lines) > max_lines:
-        lines = lines[:max_lines]
-        lines[-1] = lines[-1][:-2] + "…"
+    remaining = " ".join(_safe(text).split())
+    lines = []
+    while remaining:
+        end = len(remaining)
+        while end > 1 and font.getlength(remaining[:end]) > width:
+            end -= 1
+        if end < len(remaining):
+            space = remaining.rfind(" ", 0, end + 1)
+            if space > 0:
+                end = space
+        lines.append(remaining[:end].rstrip())
+        remaining = remaining[end:].lstrip()
     return lines
 
 
@@ -105,15 +101,61 @@ def _progress(value):
         return 0
 
 
+def format_hours(hours):
+    """Never round a partial hour up to an unearned ranking milestone."""
+    if hours is None or not math.isfinite(hours) or hours < 0:
+        return "Indisponível"
+    if 0 < hours < 0.1:
+        return "menos de 0,1"
+    return _number(math.floor(hours * 10) / 10, decimals=1).removesuffix(",0")
+
+
 @lru_cache(maxsize=30)
-def _badge_image(aid, size, muted=False):
+def _badge_image(aid, state):
+    if aid not in BADGE_SPECS:
+        raise ValueError("unknown profile badge")
     with Image.open(BADGE_DIR / f"{aid}.png") as source:
-        icon = source.convert("RGBA").resize((size, size), Image.Resampling.LANCZOS)
-    if muted:
+        icon = source.convert("RGBA")
+    if state == "locked":
         alpha = icon.getchannel("A")
-        icon = ImageOps.colorize(ImageOps.grayscale(icon), "#233e48", "#98afb1").convert("RGBA")
+        icon = ImageOps.colorize(ImageOps.grayscale(icon), "#243040", "#B6C2CE").convert("RGBA")
         icon.putalpha(alpha)
+        draw = ImageDraw.Draw(icon)
+        draw.rounded_rectangle((175, 152, 225, 221), 24, outline="#192332", width=23)
+        draw.rounded_rectangle((175, 152, 225, 221), 24, outline=TEXT, width=11)
+        draw.rounded_rectangle((155, 182, 245, 250), 14, fill=TEXT, outline="#192332", width=9)
+        draw.ellipse((191, 205, 209, 223), fill="#192332")
+        draw.line((200, 211, 200, 230), fill="#192332", width=9)
+    elif state == "featured":
+        draw = ImageDraw.Draw(icon)
+        points = [(201 + math.sin(i * math.pi / 5) * (51 if i % 2 == 0 else 26),
+                   201 - math.cos(i * math.pi / 5) * (51 if i % 2 == 0 else 26)) for i in range(10)]
+        draw.polygon(points, fill="#FFD450")
+        draw.line(points + [points[0]], fill="#352536", width=10, joint="curve")
     return icon
+
+
+def _png(image):
+    out = io.BytesIO()
+    image.save(out, format="PNG")
+    return out.getvalue()
+
+
+@lru_cache(maxsize=30)
+def badge_png(aid, state):
+    return _png(_badge_image(aid, state).resize((144, 144), Image.Resampling.LANCZOS))
+
+
+@lru_cache(maxsize=3)
+def _banner(theme):
+    with Image.open(ASSETS / "themes" / f"{theme}.jpg") as source:
+        return ImageOps.fit(source.convert("RGB"), (SIZE[0], 250), method=Image.Resampling.LANCZOS)
+
+
+@lru_cache(maxsize=1)
+def _guest():
+    with Image.open(ASSETS / "guest.jpg") as source:
+        return source.convert("RGB").resize(AVATAR_SIZE, Image.Resampling.LANCZOS)
 
 
 def _avatar(data, accent):
@@ -124,91 +166,121 @@ def _avatar(data, accent):
                 with Image.open(io.BytesIO(data)) as source:
                     if source.width * source.height > MAX_AVATAR_PIXELS:
                         raise ValueError("avatar_dimensions")
-                    return ImageOps.fit(source.convert("RGB"), (142, 142), method=Image.Resampling.LANCZOS)
+                    fitted = ImageOps.fit(source.convert("RGBA"), AVATAR_SIZE, method=Image.Resampling.LANCZOS)
+                    avatar = Image.new("RGB", AVATAR_SIZE, accent)
+                    avatar.paste(fitted, mask=fitted.getchannel("A"))
+                    return avatar
         except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError, Image.DecompressionBombWarning):
             log.debug("profile_avatar_fallback source=image_validation")
-    avatar = Image.new("RGB", (142, 142), "#284d57")
-    draw = ImageDraw.Draw(avatar)
-    draw.ellipse((50, 28, 92, 70), fill=accent)
-    draw.rounded_rectangle((29, 80, 113, 147), 40, fill=accent)
-    return avatar
+    return _guest()
+
+
+def _stats(profile):
+    voice = profile.get("voice_seconds")
+    try:
+        hours = float(voice) / 3600 if voice is not None and not isinstance(voice, bool) else None
+    except (ValueError, TypeError, OverflowError):
+        hours = None
+    voice_label = format_hours(hours)
+    if voice_label != "Indisponível":
+        voice_label += " h"
+    return (("Pontos de chat", _number(profile.get("chat_points"))),
+            ("Ranking de voz", voice_label),
+            ("Éter", _number(profile.get("eter"))), ("Essência", _number(profile.get("essencia"))))
+
+
+def _awards(profile):
+    unlocked = {a["id"] for a in profile.get("achievements", []) if isinstance(a, dict)
+                and a.get("id") in BADGE_SPECS and a.get("unlocked")}
+    featured = list(dict.fromkeys(aid for aid in profile.get("featured", []) if aid in unlocked))[:3]
+    return len(unlocked), featured
+
+
+def profile_description(profile):
+    """Plain attachment description, with the same visibility and fields as the card."""
+    count, featured = _awards(profile)
+    names = ", ".join(BADGE_SPECS[aid][0] for aid in featured) or "nenhum"
+    stats = ". ".join(f"{label} {value}" for label, value in _stats(profile))
+    return _safe(
+        f"{profile.get('display_name', 'Membro')} (@{profile.get('username', '')}). "
+        f"{profile.get('server_name', 'Animes Café')} desde {profile.get('joined_label', '')}. "
+        f"{profile.get('guild_name', '')}. {profile.get('vip_label', '')}. {profile.get('bio', '')} "
+        f"{stats}. {count} de {len(BADGE_SPECS)} conquistas confirmadas. Em destaque, {names}.", 1000,
+    )
+
+
+def _identity(image, draw, profile, avatar_bytes, colors, lines):
+    bg, accent, muted = colors["bg"], colors["accent"], colors["muted"]
+    # Ribbon on the illustrated shopfront. Keep the coffee sign on the right unobstructed.
+    server, font = _fit(profile.get("server_name") or "Animes Café", 39, 522, True)
+    end = round(font.getlength(server)) + 104
+    draw.polygon([(0, 34), (end, 34), (end-23, 76), (end, 118), (0, 118)], fill=bg)
+    draw.text((46, 75), server, font=font, fill=TEXT, anchor="lm")
+    avatar = _avatar(avatar_bytes, accent)
+    mask = Image.new("L", (1040, 1040))
+    ImageDraw.Draw(mask).ellipse((0, 0, 1039, 1039), fill=255)
+    draw.ellipse((40, 145, 328, 433), fill=bg)
+    draw.ellipse((49, 154, 319, 424), fill=accent)
+    image.paste(avatar, (54, 159), mask.resize(AVATAR_SIZE, Image.Resampling.LANCZOS))
+
+    _text(draw, (360, 312), profile.get("display_name") or "Membro", 78, width=590, bold=True)
+    username = _safe(profile.get("username"), 64).lstrip("@")
+    if username:
+        _text(draw, (362, 380), "@" + username, 36, muted, 580)
+    team = _safe(profile.get("guild_name")) or "Sem guilda"
+    draw.polygon([(363, 424), (381, 419), (399, 424), (397, 443),
+                  (381, 456), (365, 443)], fill=accent)
+    draw.line([(373, 433), (381, 441), (389, 433)], fill=bg, width=4)
+    _text(draw, (411, 436), team, 40, accent, 538, True)
+
+    joined = profile.get("joined_label")
+    date = f"Membro desde {joined}" if joined and joined != "Data indisponível" else "Ingresso indisponível"
+    _text(draw, (54, 513), date, 34, muted, 570)
+    _text(draw, (946, 513), profile.get("vip_label") or "Sem VIP", 34, accent, 312, True, "rm")
+    for index, line in enumerate(lines):
+        _text(draw, (54, 574 + BIO_LINE*index), line, 34, width=892)
+
+
+def _statistics(draw, y, colors, profile):
+    draw.rectangle((0, y, SIZE[0]-1, y+STATS_HEIGHT-1), fill=colors["paper"])
+    draw.line((500, y+35, 500, y+225), fill=colors["tint"], width=2)
+    for index, (label, value) in enumerate(_stats(profile)):
+        x, top = 250 + (index % 2)*500, y + (index // 2)*120
+        _text(draw, (x, top+46), label, 34, colors["tint"], 424, True, "mm")
+        _text(draw, (x, top+99), value, 52, colors["ink"], 436, True, "mm")
+
+
+def _highlights(image, draw, profile, colors):
+    count, featured = _awards(profile)
+    accent, muted = colors["accent"], colors["muted"]
+    y = image.height - HIGHLIGHTS_HEIGHT
+    title = "Conquistas" if profile.get("data_available", True) else "Confirmadas"
+    _text(draw, (217, y+57), title, 36, muted, 350, True, "mm")
+    _text(draw, (217, y+149), f"{count} de {len(BADGE_SPECS)}", 62, accent, 355, True, "mm")
+    draw.line((432, y+47, 432, y+200), width=2, fill=colors["tint"])
+    if featured:
+        _text(draw, (715, y+57), "Em destaque", 36, muted, 440, True, "mm")
+        for i, aid in enumerate(featured):
+            icon = _badge_image(aid, "featured").resize((140, 140), Image.Resampling.LANCZOS)
+            image.paste(icon, (645 + (2*i - len(featured) + 1)*82, y+85), icon)
+    else:
+        label = "Sem destaques" if count else "Nenhuma insígnia"
+        if not profile.get("data_available", True):
+            label = "Dados parciais"
+        _text(draw, (715, y+123), label, 36, muted, 480, True, "mm")
 
 
 def render_profile(profile: dict, avatar_bytes: bytes | None = None) -> bytes:
-    """Draw the real card using packaged fonts and the same SVG/PNG badge set."""
-    colors = PALETTE.get(profile.get("theme"), PALETTE["cafe"])
-    bg, panel, accent, warm, line = (colors[k] for k in ("bg", "panel", "accent", "warm", "line"))
-    image = Image.new("RGB", SIZE, bg)
+    """Render a card using only known assets and validated Discord avatar bytes."""
+    theme = profile.get("theme")
+    if theme not in PALETTE:
+        theme = "cafe"
+    colors = PALETTE[theme]
+    lines = _wrap(profile.get("bio"), 892)
+    image = Image.new("RGB", (SIZE[0], SIZE[1] + BIO_LINE*len(lines)), colors["bg"])
     draw = ImageDraw.Draw(image)
-    draw.rounded_rectangle((24, 24, 1376, 976), radius=28, outline=line, width=2)
-    # A small café mark and an open header make this a member card.
-    logo = _badge_image("primeiro_gole", 58)
-    image.paste(logo, (53, 44), logo)
-    _text(draw, (126, 50), profile.get("server_name") or "Animes Café", 29, width=900, bold=True)
-    _text(draw, (126, 88), "Seu lugar no Café", 14, fill=MUTED)
-    _text(draw, (1192, 66), "HatsuTech", 17, fill=accent, width=150)
-    draw.line((62, 120, 1338, 120), fill=line, width=1)
-
-    avatar = _avatar(avatar_bytes, accent)
-    mask = Image.new("L", avatar.size)
-    ImageDraw.Draw(mask).ellipse((0, 0, 141, 141), fill=255)
-    image.paste(avatar, (64, 158), mask)
-    draw.ellipse((61, 155, 208, 302), outline=accent, width=2)
-    _text(draw, (236, 150), profile.get("display_name") or "Membro", 42, width=575, bold=True)
-    _text(draw, (238, 205), "@" + _safe(profile.get("username"), 64).lstrip("@"), 17, fill=MUTED, width=570)
-    _text(draw, (238, 247), "No Café desde " + _safe(profile.get("joined_label")), 15, width=575)
-    team = _safe(profile.get("guild_name")) or "Sem guilda"
-    _text(draw, (238, 276), team, 15, fill=accent, width=575)
-
-    draw.line((846, 154, 846, 319), fill=line, width=1)
-    _text(draw, (878, 154), profile.get("vip_label") or "Sem VIP", 15, fill=warm, width=435, bold=True)
-    bio = profile.get("bio") or "Toda boa conversa começa com um café."
-    for index, text in enumerate(_wrap(bio, 435, max_lines=2)):
-        _text(draw, (878, 189 + 24*index), text, 16, width=435)
-    achievements = {a["id"]: a for a in profile.get("achievements", []) if isinstance(a, dict) and a.get("id") in BADGE_SPECS}
-    featured = [aid for aid in profile.get("featured", []) if aid in achievements and achievements[aid].get("unlocked")][:3]
-    if featured:
-        _text(draw, (878, 261), "Em destaque", 13, fill=MUTED, width=130)
-        for index, aid in enumerate(featured):
-            icon = _badge_image(aid, 48)
-            image.paste(icon, (1015 + index*65, 247), icon)
-
-    draw.rounded_rectangle((62, 346, 1338, 445), radius=16, fill=panel)
-    voice = profile.get("voice_seconds")
-    try:
-        hours = float(voice) / 3600 if voice is not None else None
-    except (ValueError, TypeError, OverflowError):
-        hours = None
-    stats = (("Pontos de chat", _number(profile.get("chat_points"))),
-             ("Horas no ranking de voz", _number(hours, " h", 1)),
-             ("Éter", _number(profile.get("eter"))), ("Essência", _number(profile.get("essencia"))))
-    for index, (label, value) in enumerate(stats):
-        x = 87 + index*319
-        _text(draw, (x, 364), label, 14, fill=MUTED, width=270)
-        _text(draw, (x, 389), value, 29, width=270, bold=True)
-        if index < 3:
-            draw.line((x+288, 365, x+288, 426), fill=line)
-
-    _text(draw, (62, 476), "Conquistas do Café", 27, width=820, bold=True)
-    unlocked_count = sum(bool(a.get("unlocked")) for a in achievements.values())
-    _text(draw, (1110, 485), f"{unlocked_count} de 10", 18, fill=accent, width=220)
-    for index, (aid, (name, _, _)) in enumerate(BADGE_SPECS.items()):
-        a = achievements.get(aid, {})
-        unlocked, available = bool(a.get("unlocked")), bool(a.get("available"))
-        progress = 1 if unlocked else _progress(a.get("progress"))
-        x, y = 62 + (index % 5)*260, 532 + (index // 5)*207
-        draw.rounded_rectangle((x, y, x+236, y+181), radius=14, fill=panel)
-        icon = _badge_image(aid, 88, not unlocked)
-        image.paste(icon, (x+74, y+9), icon)
-        _text(draw, (x+118, y+103), name, 16, width=218, bold=True, center=True)
-        status = "Desbloqueada" if unlocked else (f"{int(progress*100)}% concluído" if available else "Sem dados ainda")
-        _text(draw, (x+118, y+132), status, 13, fill=accent if unlocked else MUTED, width=218, center=True)
-        draw.rounded_rectangle((x+20, y+162, x+216, y+166), radius=2, fill=line)
-        if progress > 0:
-            draw.rounded_rectangle((x+20, y+162, x+20+max(3, round(196*progress)), y+166), radius=2,
-                                   fill=accent if unlocked else warm)
-    footer = profile.get("footer") or "Faça parte. Converse. Deixe sua marca."
-    _text(draw, (62, 947), footer, 12, fill=MUTED, width=1260)
-    out = io.BytesIO()
-    image.save(out, format="PNG", optimize=True)
-    return out.getvalue()
+    image.paste(_banner(theme))
+    _identity(image, draw, profile, avatar_bytes, colors, lines)
+    _statistics(draw, image.height - HIGHLIGHTS_HEIGHT - STATS_HEIGHT, colors, profile)
+    _highlights(image, draw, profile, colors)
+    return _png(image)

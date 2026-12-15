@@ -3,7 +3,12 @@ import unittest
 
 from PIL import Image, ImageChops
 
-from cogs.engagement.profile_renderer import BADGE_SPECS, BADGE_DIR, FONT_DIR, SIZE, _avatar, _fit, _number, _progress, render_profile
+from cogs.engagement.profile_renderer import (
+    BADGE_SPECS, BADGE_DIR, FONT_DIR, PALETTE, SIZE, _avatar, _fit, _number, _progress,
+    badge_png, format_hours, profile_description, render_profile,
+)
+from scripts.build_profile_assets import IDS, build_badge
+from scripts.preview_profile import sample_profile
 
 
 class ProfileRendererTests(unittest.TestCase):
@@ -40,6 +45,55 @@ class ProfileRendererTests(unittest.TestCase):
         self.assertEqual(_number(770.5, " h", 1), "770,5 h")
         self.assertEqual(_progress(float("nan")), 0)
         self.assertEqual(_progress(9), 1)
+        self.assertEqual(format_hours(359999 / 3600), "99,9")
+        self.assertEqual(format_hours(0), "0")
+        self.assertEqual(format_hours(1 / 3600), "menos de 0,1")
+
+    def test_generated_assets_match_packaged_icons_and_states_are_distinct(self):
+        self.assertEqual(tuple(BADGE_SPECS), IDS)
+        for aid in IDS:
+            with self.subTest(aid=aid):
+                svg, png = build_badge(aid)
+                self.assertEqual(svg, (BADGE_DIR / f"{aid}.svg").read_text(encoding="utf-8"))
+                with Image.open(BADGE_DIR / f"{aid}.png") as packaged:
+                    self.assertEqual(png.tobytes(), packaged.tobytes())
+                variants = {badge_png(aid, state) for state in ("locked", "unlocked", "featured")}
+                self.assertEqual(len(variants), 3)
+        with self.assertRaises(ValueError):
+            badge_png("../private", "featured")
+
+    def test_all_themes_fit_long_bios_and_keep_the_same_composition(self):
+        cards = []
+        for theme in PALETTE:
+            profile = sample_profile(theme)
+            profile.update(bio="W"*100, display_name="W"*64, guild_name="Longa "*10)
+            image = Image.open(io.BytesIO(render_profile(profile)))
+            self.assertEqual(image.width, SIZE[0])
+            self.assertGreater(image.height, SIZE[1])
+            cards.append(image)
+        self.assertEqual(len({card.size for card in cards}), 1)
+        self.assertEqual(len({card.getpixel((0, card.height-1)) for card in cards}), 3)
+
+    def test_only_chosen_pins_appear_and_count_is_independent_of_selection(self):
+        for n in range(4):
+            profile = sample_profile(featured=n)
+            description = profile_description(profile)
+            self.assertIn("6 de 10", description)
+            self.assertLessEqual(len(description), 1000)
+            for aid, (name, _, _) in BADGE_SPECS.items():
+                self.assertEqual(name in description, aid in profile["featured"])
+            baseline = render_profile(profile)
+            profile["featured"] += ["unknown", "maratonista", *profile["featured"]]
+            self.assertEqual(baseline, render_profile(profile))
+
+    def test_real_avatar_takes_precedence_over_guest_and_is_not_cached(self):
+        avatar = io.BytesIO()
+        Image.new("RGB", (320, 450), "red").save(avatar, format="PNG")
+        profile = sample_profile()
+        guest = render_profile(profile)
+        card = Image.open(io.BytesIO(render_profile(profile, avatar.getvalue())))
+        self.assertEqual(card.getpixel((184, 289)), (255, 0, 0))
+        self.assertEqual(guest, render_profile(profile))
 
     def test_long_names_fit_actual_pixel_width(self):
         text, font = _fit("W" * 64, 42, 575, True)

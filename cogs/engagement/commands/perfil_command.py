@@ -4,44 +4,139 @@ from __future__ import annotations
 import asyncio
 import io
 import logging
+import math
 import time
 from uuid import uuid4
 
 import discord
 
 from utils import is_allowed_guild
+from ..profile_renderer import BADGE_SPECS, _number, _progress, badge_png, format_hours, profile_description
 from ..profile_service import member_facts
 
 log = logging.getLogger(__name__)
 THEMES = {"cafe": "Café", "sakura": "Sakura", "midnight": "Meia-noite"}
+UNITS = {"days": "dias", "active_days": "dias", "voice_hours": "h", "chat": "pontos", "guild_xp": "XP"}
+
+
+def badge_status(badge, featured):
+    if badge["unlocked"]:
+        if badge["id"] in featured:
+            return "featured", "Desbloqueada · Em destaque"
+        return "unlocked", "Desbloqueada"
+    if not badge["available"]:
+        return "locked", "Dados indisponíveis"
+    kind = BADGE_SPECS[badge["id"]][1]
+    if kind not in UNITS:
+        return "locked", "Bloqueada"
+    current = badge["current"]
+    value = format_hours(current) if kind == "voice_hours" else _number(math.floor(current))
+    return "locked", f"Bloqueada · {value} de {_number(badge['target'])} {UNITS[kind]}"
+
+
+def collection_view(profile, artwork):
+    """One scrollable private message. All meaning survives loss of the thumbnails."""
+    featured = profile.get("featured", [])
+    badges = profile["achievements"]
+    earned = [b for b in badges if b["unlocked"]]
+    earned.sort(key=lambda b: featured.index(b["id"]) if b["id"] in featured else len(featured))
+    goals = [b for b in badges if not b["unlocked"] and b["available"]]
+    # The introductory badge is the easiest first step. Creator is account-specific.
+    goals.sort(key=lambda b: (b["id"] != "primeiro_gole", b["id"] == "criador_da_hatsu",
+                              -_progress(b["progress"])))
+    missing = [b for b in badges if not b["unlocked"] and not b["available"]]
+    view = discord.ui.LayoutView()
+    total = "desbloqueadas" if profile["data_available"] else "confirmadas · dados parciais"
+    view.add_item(discord.ui.TextDisplay(
+        f"## Conquistas do Café\n**{len(earned)} de {len(BADGE_SPECS)} {total}**"
+    ))
+    for title, group in (("Para desbloquear", goals), ("Suas insígnias", earned), ("Sem dados agora", missing)):
+        if not group:
+            continue
+        view.add_item(discord.ui.Separator())
+        view.add_item(discord.ui.TextDisplay(f"### {title}"))
+        for badge in group:
+            aid = badge["id"]
+            _, status = badge_status(badge, featured)
+            text = f"**{badge['name']}**\n{badge['description']}\n-# {status}"
+            if artwork:
+                thumb = discord.ui.Thumbnail(f"attachment://{aid}.png", description=badge["name"])
+                view.add_item(discord.ui.Section(text, accessory=thumb))
+            else:
+                view.add_item(discord.ui.TextDisplay(text))
+    return view
+
+
+def _collection_files(profile):
+    files = []
+    for badge in profile["achievements"]:
+        aid = badge["id"]
+        state, _ = badge_status(badge, profile.get("featured", []))
+        files.append(discord.File(io.BytesIO(badge_png(aid, state)), filename=f"{aid}.png"))
+    return files
 
 
 class FeaturedSelect(discord.ui.Select):
-    def __init__(self, cog, owner_id: int, guild_id: int, achievements: list[dict]):
-        self.cog, self.owner_id, self.guild_id = cog, owner_id, guild_id
-        unlocked = [badge for badge in achievements if badge["unlocked"]]
-        options = [discord.SelectOption(label=badge["name"], value=badge["id"]) for badge in unlocked]
-        self.allowed_values = {option.value for option in options}
-        super().__init__(
-            placeholder="Escolha até três insígnias para destacar",
+    def to_component_dict(self):
+        # discord.py 2.7.1 includes disabled=False even in modals. Discord only
+        # accepts that field on message selects.
+        payload = super().to_component_dict()
+        payload.pop("disabled", None)
+        return payload
+
+
+class FeaturedModal(discord.ui.Modal, title="Destacar insígnias"):
+    def __init__(self, panel):
+        super().__init__(timeout=120)
+        self.panel = panel
+        self.names = {b["id"]: b["name"] for b in panel.profile["achievements"] if b["unlocked"]}
+        current = [aid for aid in panel.profile.get("featured", []) if aid in self.names]
+        names = ", ".join(self.names[aid] for aid in current) or "Nenhuma insígnia"
+        self.add_item(discord.ui.TextDisplay(
+            f"**Em destaque ({len(current)}/3)**\n{names}\n\n"
+            "Ao enviar, você salva a seleção para o próximo `/perfil`. "
+            "Cartões já enviados ficam como estão."
+        ))
+        # Present the saved order first so submitting without changes preserves it.
+        options = [discord.SelectOption(label=self.names[aid], value=aid, default=aid in current)
+                   for aid in dict.fromkeys([*current, *self.names])]
+        self.select = FeaturedSelect(
+            placeholder="Escolha suas insígnias", required=False,
             min_values=0, max_values=min(3, len(options)), options=options,
         )
+        self.add_item(discord.ui.Label(
+            text="Escolha até 3 insígnias", component=self.select,
+            description="Para remover todos os destaques, desmarque tudo e envie.",
+        ))
 
-    async def callback(self, it: discord.Interaction):
-        if it.user.id != self.owner_id or it.guild_id != self.guild_id:
-            return await it.response.send_message("Este painel pertence a outra pessoa.", ephemeral=True)
-        if len(self.values) > 3 or not set(self.values).issubset(self.allowed_values):
-            return await it.response.send_message("Selecione até três insígnias disponíveis.", ephemeral=True)
-        await it.response.defer(ephemeral=True)
+    async def interaction_check(self, it):
+        return await self.panel.interaction_check(it)
+
+    async def on_error(self, it, error):
+        await self.panel.on_error(it, error, self.select)
+
+    async def on_submit(self, it):
+        selected = list(self.select.values)
+        if (len(selected) > 3 or len(set(selected)) != len(selected)
+                or not set(selected).issubset(self.names)):
+            return await it.response.send_message(
+                "Escolha até 3 insígnias desbloqueadas, sem repetir.", ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+        # A modal opened from a public card must never edit that message.
+        await it.response.defer(ephemeral=True, thinking=True)
         saved = await asyncio.to_thread(
-            self.cog.profiles.save_settings, self.guild_id, self.owner_id,
-            {"featured": list(self.values)},
+            self.panel.cog.profiles.save_settings, self.panel.guild_id, self.panel.owner_id,
+            {"featured": selected},
         )
-        await it.edit_original_response(
-            content="Destaques salvos. Use `/perfil` para ver o cartão atualizado." if saved else
-            "Não consegui salvar seus destaques agora. Tente novamente mais tarde.",
-            view=None, allowed_mentions=discord.AllowedMentions.none(),
-        )
+        if saved:
+            self.panel.profile["featured"] = selected
+            names = ", ".join(self.names[aid] for aid in selected)
+            message = f"**Destaques salvos ({len(selected)}/3)**\n{names}" if selected else "**Destaques removidos.**"
+            message += "\nUse `/perfil` para ver o novo cartão."
+        else:
+            message = "Não consegui salvar os destaques. Abra **Destacar insígnias** para tentar de novo."
+        await it.edit_original_response(content=message, allowed_mentions=discord.AllowedMentions.none())
 
 
 class ProfileView(discord.ui.View):
@@ -58,30 +153,43 @@ class ProfileView(discord.ui.View):
     async def on_error(self, it, error, item):
         log.error("profile_component_failed request_id=%s error_type=%s", it.id, type(error).__name__)
         message = "Não consegui atualizar o perfil agora. Tente novamente mais tarde."
-        if it.response.is_done():
-            await it.followup.send(message, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
-        else:
-            await it.response.send_message(message, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+        try:
+            if it.response.is_done():
+                await it.followup.send(message, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+            else:
+                await it.response.send_message(message, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+        except discord.HTTPException:
+            log.warning("profile_component_delivery_failed request_id=%s", it.id)
 
     @discord.ui.button(label="Ver conquistas", style=discord.ButtonStyle.secondary)
     async def achievements(self, it: discord.Interaction, button: discord.ui.Button):
-        embed = discord.Embed(title="Conquistas do Café", color=0x55C5BD)
-        for badge in self.profile["achievements"]:
-            status = "Desbloqueada" if badge["unlocked"] else (
-                f"{int(badge['progress'] * 100)}%" if badge["available"] else "Dados indisponíveis"
+        await it.response.defer(ephemeral=True, thinking=True)
+        profile = self.profile.copy()
+        try:
+            files = await asyncio.to_thread(_collection_files, profile)
+            await it.edit_original_response(
+                view=collection_view(profile, artwork=True), attachments=files,
+                allowed_mentions=discord.AllowedMentions.none(),
             )
-            embed.add_field(name=f"{badge['name']} · {status}", value=badge["description"], inline=False)
-        embed.set_footer(text="A presença conta sete dias distintos de participação; não precisa ser seguida.")
-        await it.response.send_message(embed=embed, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+        except (OSError, discord.HTTPException) as error:
+            log.info("profile_collection_text_only request_id=%s error_type=%s", it.id, type(error).__name__)
+            await it.edit_original_response(
+                view=collection_view(profile, artwork=False), attachments=[],
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
 
     @discord.ui.button(label="Destacar insígnias", style=discord.ButtonStyle.secondary)
     async def feature(self, it: discord.Interaction, button: discord.ui.Button):
+        if not self.profile["data_available"]:
+            return await it.response.send_message(
+                "Não consegui consultar seus destaques. Abra `/perfil` novamente mais tarde.", ephemeral=True,
+            )
         if not any(badge["unlocked"] for badge in self.profile["achievements"]):
-            return await it.response.send_message("Suas primeiras insígnias aparecerão aqui quando forem desbloqueadas.", ephemeral=True)
-        view = discord.ui.View(timeout=120)
-        view.add_item(FeaturedSelect(self.cog, self.owner_id, self.guild_id, self.profile["achievements"]))
-        await it.response.send_message("Escolha suas insígnias em destaque:", view=view, ephemeral=True,
-                                       allowed_mentions=discord.AllowedMentions.none())
+            return await it.response.send_message(
+                "Você pode destacar até 3 insígnias. Ganhe **Primeiro Gole** com um ponto no chat "
+                "ou tempo no ranking de voz. Depois, abra `/perfil` de novo.", ephemeral=True,
+            )
+        await it.response.send_modal(FeaturedModal(self))
 
 
 async def execute(cog, it: discord.Interaction, *, tema=None, sobre=None, publico=False):
@@ -139,7 +247,9 @@ async def execute(cog, it: discord.Interaction, *, tema=None, sobre=None, public
             elif not profile.get("persistence_available", True):
                 content = "Cartão atualizado; não consegui salvar novos desbloqueios agora. Consulte novamente mais tarde."
             await it.edit_original_response(
-                content=content, attachments=[discord.File(io.BytesIO(png), filename="perfil-animes-cafe.png")],
+                content=content, attachments=[discord.File(
+                    io.BytesIO(png), filename="perfil-animes-cafe.png", description=profile_description(profile),
+                )],
                 view=ProfileView(cog, it.user.id, it.guild.id, profile),
                 allowed_mentions=discord.AllowedMentions.none(),
             )

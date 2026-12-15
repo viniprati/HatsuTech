@@ -25,12 +25,13 @@ main areas are:
 
 ## Member Profile
 
-`/perfil` generates your own server card with ten original café badges, verified
-achievement progress, chat points, weighted voice ranking hours, VIP, team and
-economy balances. It is private by default; use `publico:True` to share it.
+`/perfil` generates a member card with your team, VIP status, chat points,
+weighted voice ranking hours, balances and unlocked achievement count.
+It is private by default. Use `publico:True` to share it.
 Set `tema` (Café, Sakura or Meia-noite) and `sobre` (up to 100 characters) in the
-same command. The buttons explain achievements and let you feature up to three
-unlocked badges. All settings belong to the requesting member and server.
+same command. The buttons open your private collection of ten badges with
+requirements and progress, or let you feature up to three unlocked badges
+on future cards. All settings belong to the requesting member and server.
 
 After deploying the feature, run `!sync` in each authorized server. Ship the
 `assets/profile/` directory with the Python code; its fonts include their original

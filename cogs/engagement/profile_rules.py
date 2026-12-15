@@ -20,16 +20,16 @@ VIP_ROLE_LABELS = {
 }
 
 ACHIEVEMENTS = (
-    ("lenda_do_cafe", "Lenda do Café", "365 dias no servidor", 365.0, "days"),
-    ("cafeinado", "Cafeinado", "10.000 pontos de chat", 10_000.0, "chat"),
-    ("voz_do_cafe", "Voz do Café", "100 horas no ranking de voz (inclui bônus)", 100.0, "voice_hours"),
-    ("criador_da_hatsu", "Criador da Hatsu", "Participação no desenvolvimento", 1.0, "owner"),
-    ("maratonista", "Maratonista", "1.000 horas no ranking de voz (inclui bônus)", 1_000.0, "voice_hours"),
-    ("primeiro_gole", "Primeiro Gole", "Primeira participação registrada", 1.0, "participation"),
-    ("presenca_marcante", "Presença Marcante", "Atividade em 7 dias diferentes", 7.0, "active_days"),
-    ("alma_da_guilda", "Alma da Guilda", "1.000 XP na guilda", 1_000.0, "guild_xp"),
-    ("campeao_de_eventos", "Campeão de Eventos", "Vencer um evento", 1.0, "event_win"),
-    ("apoiador_do_cafe", "Apoiador do Café", "Apoiador atual do servidor", 1.0, "supporter"),
+    ("lenda_do_cafe", "Lenda do Café", "Complete 365 dias desde a sua entrada no servidor.", 365.0, "days"),
+    ("cafeinado", "Cafeinado", "Acumule 10.000 pontos no ranking de chat.", 10_000.0, "chat"),
+    ("voz_do_cafe", "Voz do Café", "Alcance 100 h no ranking de voz, incluindo bônus.", 100.0, "voice_hours"),
+    ("criador_da_hatsu", "Criador da Hatsu", "Exclusiva da conta do criador da Hatsu.", 1.0, "owner"),
+    ("maratonista", "Maratonista", "Alcance 1.000 h no ranking de voz, incluindo bônus.", 1_000.0, "voice_hours"),
+    ("primeiro_gole", "Primeiro Gole", "Registre um ponto no chat ou tempo no ranking de voz.", 1.0, "participation"),
+    ("presenca_marcante", "Presença Marcante", "Participe por 7 dias distintos no lobby ou em voz.", 7.0, "active_days"),
+    ("alma_da_guilda", "Alma da Guilda", "Contribua com 1.000 XP pessoais na guilda atual.", 1_000.0, "guild_xp"),
+    ("campeao_de_eventos", "Campeão de Eventos", "Termine um evento em 1º com pontos. Empates valem.", 1.0, "event_win"),
+    ("apoiador_do_cafe", "Apoiador do Café", "Mantenha a tag visível, um boost ou o cargo Apoiador.", 1.0, "supporter"),
 )
 ACHIEVEMENT_IDS = tuple(item[0] for item in ACHIEVEMENTS)
 
