@@ -15,8 +15,8 @@ sys.path.insert(0, str(ROOT))
 if __name__ == "__main__":
     os.environ["MONGO_URI"] = ""  # Package initialization must not connect to a configured database.
 
-from cogs.engagement.commands.perfil_command import THEMES, _collection_files, collection_view
-from cogs.engagement.profile_renderer import _font, render_profile
+from cogs.engagement.commands.perfil_command import THEMES, _collection_files, collection_pages, collection_view
+from cogs.engagement.profile_renderer import BADGE_SPECS, PALETTE, _badge_image, _font, render_profile
 from cogs.engagement.profile_rules import MAIN_GUILD_ID, build_profile
 
 
@@ -33,6 +33,19 @@ def sample_profile(theme="cafe", case="partial", featured=3, legacy=False):
     if legacy:
         pins = ["legado_do_cafe_2025", "legado_do_cafe_2026", "cafeinado"]
     month = "2026-01" if legacy else "2025-12"
+    progress = case == "progress"
+    finals, slots, days = [], [], []
+    if full or progress:
+        modes = ["config", "config", "config2" if full else "config"]
+        editions = [(mode, str(i)) for i, mode in enumerate(modes)]
+        editions.extend(("chat_month", m) for m in ["2026-01", "2026-03", "2026-07"][:3 if full else 2])
+        finals = [dict(kind=kind, edition=edition, winners=["42"], guild_id=MAIN_GUILD_ID)
+                  for kind, edition in editions]
+        slots = [dict(_id=i, guild_id="demo", type="slot_purchase", actor_id="42",
+                      amount=1500, from_personal=1500, from_reserve=0) for i in range(2 if full else 1)]
+        days = [f"2026-{m:02}-0{d}" for m in range(1 if full else 6, 13) for d in (1, 2)]
+        if progress:
+            days.pop()
     return build_profile(
         facts, now=now, data_available=case != "offline",
         legacy_years={2025} if legacy else set(),
@@ -43,23 +56,25 @@ def sample_profile(theme="cafe", case="partial", featured=3, legacy=False):
             "theme": theme,
             "bio": "" if empty else "Código, café e boas conversas. Criando histórias no Animes Café.",
             "featured": pins[:featured],
+            "presence_days": days,
             "active_days": [] if empty else [f"{month}-0{i}" for i in range(1, 8 if full else 6)],
         },
-        guild_doc=None if empty else {"name": "Garotos de Programa", "members": [{"user_id": 42, "xp": 1234}]},
-        event_docs=[{"last_event_scores": {"42": 12}}] if full else [],
+        guild_doc=None if empty else {"_id": "demo", "name": "Garotos de Programa",
+                                     "members": [{"user_id": 42, "xp": 10000 if full else 1234}]},
+        finals=finals, slot_receipts=slots,
     )
 
 
 async def collection_preview(profile):
     """Use the actual serialized labels and attachments. Discord controls final typography and wrapping."""
     components, icons = [], {}
-    for legacy in ([False, True] if profile.get("legacy") else [False]):
-        if legacy:
+    for page in range(len(collection_pages(profile))):
+        if page:
             components.append({"type": 14})
-        components.extend(collection_view(profile, artwork=True, legacy=legacy).to_components())
-        for file in _collection_files(profile, legacy=legacy):
+        components.extend(collection_view(profile, artwork=True, page=page).to_components())
+        for file in _collection_files(profile, page=page):
             icons[file.filename] = Image.open(file.fp).convert("RGBA")
-    canvas = Image.new("RGB", (720, 4800), "#222327")
+    canvas = Image.new("RGB", (720, 6200), "#222327")
     draw = ImageDraw.Draw(canvas)
     y = 28
     for component in components:
@@ -92,11 +107,34 @@ async def collection_preview(profile):
     return canvas.crop((0, 0, canvas.width, y))
 
 
+def challenge_preview():
+    pins = [aid for aid, (_, kind, _) in BADGE_SPECS.items()
+            if kind in {"wins", "podiums", "months", "team_xp", "master"}]
+    canvas = Image.new("RGB", (1250, 650), "#222327")
+    draw = ImageDraw.Draw(canvas)
+    for i, (theme, title) in enumerate(THEMES.items()):
+        y = 332 + i * 106
+        palette = PALETTE[theme]
+        draw.rectangle((0, y, 1250, y+106), fill=palette["bg"])
+        draw.text((30, y+53), title, font=_font(22, True), fill=palette["accent"], anchor="lm")
+    for i, aid in enumerate(pins):
+        x = 125 + i * 250
+        draw.text((x, 225), BADGE_SPECS[aid][0], font=_font(20, True), fill="#FFF9EF", anchor="mm")
+        for state, size, cx, cy in [
+            ("unlocked", 182, x, 110), ("locked", 52, x-35, 282), ("unlocked", 52, x+35, 282),
+            *(("featured", 66, 275 + 210*i, 385 + 106*j) for j in range(len(THEMES))),
+        ]:
+            icon = _badge_image(aid, state).resize((size, size), Image.Resampling.LANCZOS)
+            canvas.paste(icon, (cx-size//2, cy-size//2), icon)
+    return canvas
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "scripts/output/profile_preview.png")
     parser.add_argument("--theme", choices=THEMES, default="cafe")
-    parser.add_argument("--case", choices=("empty", "partial", "full", "offline"), default="partial")
+    parser.add_argument("--case", choices=("empty", "partial", "full", "progress", "offline"), default="partial")
+    parser.add_argument("--challenges", type=Path, help="Enamel pin artwork across all three themes")
     parser.add_argument("--featured", type=int, choices=range(4), default=3)
     parser.add_argument("--legacy", action="store_true", help="Simulate 2025 membership and dated 2026 activity")
     parser.add_argument("--collection", type=Path, help="Additional local PNG simulating the Discord message")
@@ -105,6 +143,9 @@ def main() -> int:
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_bytes(render_profile(profile))
     print(args.output)
+    if args.challenges:
+        args.challenges.parent.mkdir(parents=True, exist_ok=True)
+        challenge_preview().save(args.challenges)
     if args.collection:
         args.collection.parent.mkdir(parents=True, exist_ok=True)
         asyncio.run(collection_preview(profile)).save(args.collection)

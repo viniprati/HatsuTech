@@ -1,12 +1,14 @@
-"""Opt-in financial tests against a disposable LOCAL MongoDB replica set.
+"""Opt-in finance and profile tests against a disposable LOCAL MongoDB replica set.
 
 HATSUTECH_TEST_MONGO_URI must point to loopback. A random test database is
 created and dropped; the configured bot database and credentials are not used.
 """
+import asyncio
 import os
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 from urllib.parse import urlparse
 from uuid import uuid4
 from unittest.mock import patch
@@ -21,7 +23,11 @@ import database
 from cogs.economia import slot_upgrades
 from cogs.guilda import finance, membership
 from cogs.guilda.cog import GuildSystem
-from utils import get_brt_keys
+from cogs.engagement import profile_service
+from cogs.engagement.profile_progress import BARISTA_IDS
+from cogs.ranks.event_final import close_event
+from cogs.ranks.monthly_chat import close_previous_month, monthly_leaders
+from utils import build_update_pipeline, get_brt_keys
 
 TEST_URI = os.getenv("HATSUTECH_TEST_MONGO_URI", "")
 if not TEST_URI and os.getenv("HATSUTECH_TEST_MONGO_PORT"):
@@ -32,19 +38,7 @@ if not TEST_URI and os.getenv("HATSUTECH_TEST_MONGO_PORT"):
 
 
 @unittest.skipUnless(TEST_URI, "Requires an explicit local MongoDB replica set")
-class GuildFinanceIntegrationTests(unittest.TestCase):
-    def test_departure_transfers_leadership_and_preserves_xp_and_treasury(self):
-        doc = self.team([{"user_id": "1"}, {"user_id": 2, "joined_at": self.now}], balance=123)
-        snapshots = membership.read_memberships(1)
-        self.assertEqual(len(snapshots), 1)
-        self.assertEqual(membership.remove_departed(snapshots[0], {1}, {2}), 1)
-        updated = self.db.guilds.find_one({"_id": doc["_id"]})
-        self.assertEqual(updated["leader_id"], 2)
-        self.assertEqual([record["user_id"] for record in updated["members"]], [2])
-        self.assertEqual(updated["total_xp"], doc["total_xp"])
-        self.assertEqual(updated["treasury_eter"], 123)
-        self.assertEqual(membership.remove_departed(snapshots[0], {1}, {2}), 0)
-
+class LocalMongoTestCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         if urlparse(TEST_URI).hostname not in {"127.0.0.1", "localhost", "::1"}:
@@ -86,6 +80,20 @@ class GuildFinanceIntegrationTests(unittest.TestCase):
         return finance.distribute(self.server, doc["_id"], actor, doc["members"],
                                   set(finance.member_ids(doc)) if present is None else present,
                                   operation_id, now=self.now)
+
+
+class GuildFinanceIntegrationTests(LocalMongoTestCase):
+    def test_departure_transfers_leadership_and_preserves_xp_and_treasury(self):
+        doc = self.team([{"user_id": "1"}, {"user_id": 2, "joined_at": self.now}], balance=123)
+        snapshots = membership.read_memberships(1)
+        self.assertEqual(len(snapshots), 1)
+        self.assertEqual(membership.remove_departed(snapshots[0], {1}, {2}), 1)
+        updated = self.db.guilds.find_one({"_id": doc["_id"]})
+        self.assertEqual(updated["leader_id"], 2)
+        self.assertEqual([record["user_id"] for record in updated["members"]], [2])
+        self.assertEqual(updated["total_xp"], doc["total_xp"])
+        self.assertEqual(updated["treasury_eter"], 123)
+        self.assertEqual(membership.remove_departed(snapshots[0], {1}, {2}), 0)
 
     def test_guild_slots_charge_progressively_allow_extra_member_and_expire_on_deletion(self):
         self.user(essencia=12_000)
@@ -389,3 +397,121 @@ class GuildFinanceIntegrationTests(unittest.TestCase):
         finance.credit_activity(self.cog, TEST_GUILD_ID, 1, "message", 4, 0, "message:1")
         self.assertEqual(self.db.eco_users.find_one()["_id"], finance.economy_id(self.server, 1))
         self.assertEqual(self.db.guilds.find_one()["treasury_eter"], 6)
+
+
+class ProfileEvidenceIntegrationTests(LocalMongoTestCase):
+    def read(self, uid=2):
+        facts = {"guild_id": str(self.server), "data_guild_id": str(self.server),
+                 "user_id": str(uid), "server_tag": True}
+        with patch.object(profile_service, "listed_years", return_value=set()):
+            return profile_service.ProfileService.read_profile(facts, "integration")
+
+    def test_earned_treasure_and_master_on_return_without_recounting_xp_or_purchases(self):
+        self.user(1, essencia=5000)
+        self.user(2, essencia=5000)
+        team = self.team([{"user_id": 1}, {"user_id": 2, "xp": 9999}])
+        target = team["_id"]
+        key = f"{self.server}:2"
+        self.db.member_profiles.insert_one({
+            "_id": key, "earned": dict.fromkeys(BARISTA_IDS - {"tesouro_da_guilda"}, self.now),
+            "featured": ["primeiro_gole"],
+        })
+        for _ in range(2):
+            finance.donate_slot_essence(self.server, 2, 1000, "d1")
+            finance.donate_slot_essence(self.server, 2, 1500, "d2")
+            slot_upgrades.buy_slot("guild", self.server, 1, target, 0, "first")
+        self.assertFalse(membership.remove_member(target, 2, leader_id=3))
+        self.assertTrue(membership.remove_member(target, 2))
+        self.assertFalse(membership.remove_member(target, 2))
+        self.assertEqual(self.db.guild_contributions.find_one()["xp"], 9999)
+        goal = self.read()["achievements"][-2]
+        self.assertEqual((goal["current"], goal["secondary"]), (9999, 1))
+        slot_upgrades.buy_slot("guild", self.server, 1, target, 1, "next")
+        finance.join_guild(self.server, target, 2, self.db.guilds.find_one()["members"], {1})
+        for _ in range(2):
+            finance.credit_activity(self.cog, self.server, 2, "message", 1, 0, "message:42")
+        result = self.read()
+        self.assertEqual(result["achievements"][-2]["current"], 10000)
+        regular = [aid for aid in result["newly_unlocked"] if not aid.startswith("legado_")]
+        self.assertEqual(regular, ["tesouro_da_guilda", "barista_mestre"])
+        self.assertEqual(result["featured"], ["primeiro_gole"])
+        earned = self.db.member_profiles.find_one({"_id": key})["earned"]
+        self.assertTrue(membership.remove_member(target, 2, leader_id=1))
+        self.assertEqual(self.db.guild_contributions.find_one({"user_id": "2"})["xp"], 10000)
+        self.assertFalse(self.read()["newly_unlocked"])
+        self.assertEqual(earned, self.db.member_profiles.find_one({"_id": key})["earned"])
+
+    def test_event_finals_stable_across_replay_and_overwrite(self):
+        events = database.event_col
+        for config, edition in (("config", "a"), ("config", "b"), ("config2", "c")):
+            query = {"_id": config, "active": True}
+            events.update_one({"_id": config}, {"$set": {
+                "active": True, "edition_id": edition, "current_scores": {"2": 5, "8": 5, "9": 3},
+            }}, upsert=True)
+            self.assertEqual(close_event(events, query, self.server)["last_event_id"], edition)
+            self.assertIsNone(close_event(events, query, self.server))
+        self.assertEqual(self.db.profile_finals.count_documents({}), 3)
+        self.assertEqual(self.db.profile_finals.count_documents({"winners": "8"}), 3)
+        self.assertEqual(self.db.profile_finals.count_documents({"winners": "9"}), 0)
+        goal = self.read()["achievements"][-5]
+        self.assertEqual((goal["current"], goal["secondary"]), (3, 2))
+        self.assertTrue(goal["unlocked"])
+        self.assertNotIn("triplice_coroa", self.read()["newly_unlocked"])
+
+    def test_chat_podium_frozen_before_reset_and_identical_to_monthly_rank(self):
+        with patch.object(database, "_indexes_initialized", False):
+            database._initialize_indexes()
+            self.assertTrue(database._indexes_initialized)
+        guild = SimpleNamespace(id=self.server, get_member=lambda uid: (
+            None if uid == 9 else SimpleNamespace(id=uid, bot=uid == 8)))
+        for uid, score in [(9, 99), (8, 88), (4, 7), (3, 7), (1, 10), (2, 8)]:
+            self.db.contador.insert_one({"_id": str(uid), "stats_monthly": {"key": "2025-12", "value": score}})
+        self.assertEqual([m.id for m, _ in monthly_leaders(guild, "2025-12")], [1, 2, 3, 4])
+        self.assertTrue(close_previous_month(guild, "2025-12"))
+        self.assertIsNone(self.db.profile_finals.find_one())
+        self.assertTrue(close_previous_month(guild, "2026-01"))
+        self.assertTrue(close_previous_month(guild, "2026-01"))
+        self.assertEqual(self.db.profile_finals.find_one()["winners"], ["1", "2", "3"])
+        keys = {"day": "2026-01-01", "week": "2026-00", "month": "2026-01"}
+        self.db.contador.update_one({"_id": "2"}, build_update_pipeline("count", keys=keys))
+        self.assertTrue(close_previous_month(guild, "2026-01"))
+        self.assertEqual(self.db.profile_finals.count_documents({}), 1)
+        self.assertEqual(self.read()["achievements"][-4]["current"], 1)
+        # Simulate first installation after this month's first reset.
+        self.db.profile_finals.delete_many({})
+        self.assertTrue(close_previous_month(guild, "2026-01"))
+        self.assertIsNone(self.db.profile_finals.find_one())
+
+    def test_presence_survives_restart_local_midnight_and_seven_day_limit(self):
+        member = SimpleNamespace(id=2, guild=SimpleNamespace(id=self.server))
+        key = f"{self.server}:2"
+        self.db.member_profiles.insert_one({"_id": key, "active_days": [f"2025-12-0{i}" for i in range(1, 8)]})
+
+        async def record():
+            start = datetime(2026, 2, 1, 2, tzinfo=timezone.utc)
+            for hours in (0, 1, 1, 25, 49):
+                # Independent services simulate a missed in-memory cache after restart.
+                await profile_service.ProfileService().record_activity(member, start+timedelta(hours=hours))
+
+        asyncio.run(record())
+        profile = self.db.member_profiles.find_one({"_id": key})
+        self.assertEqual(len(profile["active_days"]), 7)
+        self.assertEqual(profile["activity_2026"], "2026-01-31")
+        self.assertEqual(sorted(day for day in profile["presence_days"] if day.startswith("2026")),
+                         ["2026-01-31", "2026-02-01", "2026-02-02"])
+
+    def test_import_retained_lobby_and_scoped_voice_dates_once(self):
+        instant = datetime(2026, 12, 15, 1, tzinfo=timezone.utc)
+        self.db.contador.insert_one({"_id": "2", "stats_daily": {"key": "2026-12-03", "value": 1}})
+        for server, day in ((self.server, 0), (123, 1)):
+            self.db.guild_reward_receipts.insert_one({
+                "_id": f"{self.server}:2:voice:voice:{server}:2:55",
+                "created_at": instant-timedelta(days=day),
+            })
+        with patch.object(profile_service, "datetime") as clock:
+            clock.now.return_value = instant
+            self.assertEqual(self.read()["achievements"][-3]["secondary"], 2)
+            self.db.guild_reward_receipts.delete_many({})
+            self.assertEqual(self.read()["achievements"][-3]["current"], 1)
+        self.assertEqual(sorted(self.db.member_profiles.find_one()["presence_import"]),
+                         ["2026-12-03", "2026-12-14"])

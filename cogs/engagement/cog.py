@@ -550,7 +550,7 @@ class Engagement(commands.Cog):
     async def on_message(self, message):
         if (message.guild and is_allowed_guild(message.guild.id) and not message.author.bot
                 and message.channel.id == CHAT_COUNT_CHANNEL_ID):
-            await self.profiles.record_activity(message.author)
+            await self.profiles.record_activity(message.author, message.created_at)
 
     @commands.Cog.listener()
     async def on_voice_state_update(self, member, before, after):

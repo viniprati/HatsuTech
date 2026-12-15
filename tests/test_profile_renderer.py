@@ -18,10 +18,10 @@ class ProfileRendererTests(unittest.TestCase):
         self.assertEqual(image.size, SIZE)
         self.assertEqual(image.format, "PNG")
 
-    def test_all_ten_badges_and_missing_data_do_not_become_zero(self):
+    def test_all_regular_badges_and_missing_data_do_not_become_zero(self):
         data = render_profile({"display_name": "\x00Pessoa"})
         self.assertGreater(len(data), 10_000)
-        self.assertEqual(len(BADGE_SPECS), 10)
+        self.assertEqual(len(BADGE_SPECS), 15)
 
     def test_malformed_avatar_falls_back(self):
         data = render_profile({"display_name": "Pessoa"}, b"not-an-image")
@@ -109,7 +109,7 @@ class ProfileRendererTests(unittest.TestCase):
         for n in range(4):
             profile = sample_profile(featured=n)
             description = profile_description(profile)
-            self.assertIn("6 de 10", description)
+            self.assertIn("6 de 15", description)
             self.assertLessEqual(len(description), 1000)
             for aid, (name, _, _) in BADGE_SPECS.items():
                 self.assertEqual(name in description, aid in profile["featured"])

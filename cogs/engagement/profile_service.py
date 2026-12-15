@@ -3,23 +3,44 @@ from __future__ import annotations
 
 import asyncio
 from collections import OrderedDict
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 import logging
-import math
 
 from config import MAIN_GUILD_ID
 from database import (
     eco_users_col, event_col, get_db_failure_generation, guild_reward_receipts_col, guilds_col, is_db_online, msg_col,
-    profiles_col, vip_col, voice_col,
+    guild_contributions_col, guild_history_col, profile_finals_col, profiles_col, vip_col, voice_col,
 )
 from utils import BOT_OWNER_ID, get_data_guild_id
+from .profile_finals import EVENT_MODES, winners
 from .profile_legacy import (
-    LEGACY, SAO_PAULO, START, VIP_DATES, listed_years, receipt_query, vip_days,
+    LEGACY, SAO_PAULO, START, VIP_DATES, activity_receipts, listed_years, receipt_query, vip_days,
 )
-from .profile_rules import _earned, build_profile, has_legacy_activity
+from .profile_rules import _doc_belongs, _earned, _finite, _user_matches, build_profile, has_legacy_activity
 
 log = logging.getLogger(__name__)
 MAX_ACTIVITY_CACHE = 10_000
+
+
+def _previous_presence(gid, uid, chat, now):
+    """Import exact local dates only. A global voice counter can include AFK time."""
+    matches = activity_receipts(gid, uid, {"$gte": now - timedelta(days=7), "$lte": now})
+    dates = {row["_id"] for row in guild_reward_receipts_col.aggregate([
+        {"$match": matches},
+        {"$group": {"_id": {"$dateToString": {"date": "$created_at", "format": "%Y-%m-%d",
+                                               "timezone": SAO_PAULO.key}}}},
+    ])}
+    daily = chat.get("stats_daily")
+    if (_doc_belongs(chat, gid) and _user_matches(chat, uid) and isinstance(daily, dict)
+            and _finite(daily.get("value"), 0) > 0):
+        try:
+            day = date.fromisoformat(daily["key"])
+        except (KeyError, TypeError, ValueError):
+            pass
+        else:
+            if day <= now.astimezone(SAO_PAULO).date() and day.isoformat() == daily["key"]:
+                dates.add(day.isoformat())
+    return sorted(dates)
 
 
 def _legacy_years(gid, uid, stored, chat, voice, now):
@@ -45,21 +66,11 @@ async def record_event_achievements(guild, scores: dict, *, source: str):
     """Keep newly observed winners when an event closes, before later editions replace it."""
     if guild is None or guild.id != MAIN_GUILD_ID or not isinstance(scores, dict):
         return
-    cleaned = {}
-    for uid, score in scores.items():
-        try:
-            user_id, value = int(uid), float(score)
-        except (ValueError, TypeError, OverflowError):
-            continue
-        if 0 < user_id < 2 ** 64 and math.isfinite(value) and value > 0:
-            cleaned[user_id] = value
-    if not cleaned:
-        return
-    best = max(cleaned.values())
-    winners = [uid for uid, score in cleaned.items() if score == best]
+    winner_ids = winners(scores)
     now = datetime.now(timezone.utc)
     saved = 0
-    for uid in winners:
+    for winner in winner_ids:
+        uid = int(winner)
         member = guild.get_member(uid)
         if member is not None and member.bot:
             continue
@@ -71,7 +82,7 @@ async def record_event_achievements(guild, scores: dict, *, source: str):
             upsert=True,
         )
         if not result.acknowledged:
-            log.warning("profile_event_awards_incomplete source=%s saved=%s winners=%s", source, saved, len(winners))
+            log.warning("profile_event_awards_incomplete source=%s saved=%s winners=%s", source, saved, len(winner_ids))
             return
         saved += 1
     log.info("profile_event_awards_saved source=%s saved=%s", source, saved)
@@ -109,35 +120,57 @@ class ProfileService:
         stored = profiles_col.find_one({"_id": key}) or {}
         online = is_db_online() and get_db_failure_generation() == initial_failures
         chat = voice = economy = team = None
-        events = []
+        events, finals, contributions, slot_receipts = [], [], [], []
         now = datetime.now(timezone.utc)
         legacy_years = set()
+        imported = []
         if online:
             uid = facts["user_id"]
             gid = facts["data_guild_id"]
             if gid == str(MAIN_GUILD_ID):
                 chat = msg_col.find_one({"_id": uid}) or {}
                 voice = voice_col.find_one({"_id": uid}) or {}
+                # Read closed memberships first. An exit racing this read may
+                # postpone an award, but cannot count the same XP twice.
+                contributions = list(guild_contributions_col.find({"server_id": gid, "user_id": uid}))
                 team = guilds_col.find_one({"members.user_id": {"$in": [int(uid), uid]}})
-                events = [event_col.find_one({"_id": config}) or {} for config in ("config", "config2")]
+                events = [event_col.find_one({"_id": config}, {
+                    "last_event_id": 1, "last_event_guild_id": 1, "guild_id": 1, "last_event_scores": 1,
+                }) or {} for config in EVENT_MODES]
+                finals = list(profile_finals_col.find({"guild_id": gid, "winners": uid}, {
+                    "guild_id": 1, "winners": {"$elemMatch": {"$eq": uid}}, "kind": 1, "edition": 1,
+                }))
+                team_ids = {row["team_id"] for row in contributions if "team_id" in row}
+                if team and "_id" in team:
+                    team_ids.add(team["_id"])
+                if team_ids:
+                    slot_receipts = list(guild_history_col.find({
+                        "guild_id": {"$in": list(team_ids)}, "type": {"$in": ["slot_donation", "slot_purchase"]},
+                    }))
                 if facts["guild_id"] == gid:
                     legacy_years = _legacy_years(gid, uid, stored, chat, voice, now)
+                    if "presence_import" not in stored:
+                        imported = _previous_presence(gid, uid, chat, now)
+                        stored = {**stored, "presence_import": imported}
             economy = eco_users_col.find_one({"_id": f"{gid}:{uid}"}) or {"guild_id": gid, "user_id": uid}
             online = is_db_online() and get_db_failure_generation() == initial_failures
         profile = build_profile(
             facts, chat_doc=chat, voice_doc=voice, economy_doc=economy,
             guild_doc=team, profile_doc=stored, event_docs=events,
+            finals=finals, contributions=contributions, slot_receipts=slot_receipts,
             data_available=online, now=now, legacy_years=legacy_years,
         )
         profile["persistence_available"] = online
         newly = profile.get("newly_unlocked", [])
-        if online and newly:
+        if online and (newly or imported):
             # $min keeps the first confirmed observation during concurrent requests.
+            update = {"$setOnInsert": {"guild_id": facts["guild_id"], "user_id": facts["user_id"]}}
+            if newly:
+                update["$min"] = {f"earned.{badge}": now for badge in newly}
+            if imported:
+                update["$addToSet"] = {"presence_import": {"$each": imported}}
             result = profiles_col.update_one(
-                {"_id": key},
-                {"$min": {f"earned.{badge}": now for badge in newly},
-                 "$setOnInsert": {"guild_id": facts["guild_id"], "user_id": facts["user_id"]}},
-                upsert=True,
+                {"_id": key}, update, upsert=True,
             )
             profile["persistence_available"] = bool(result.acknowledged)
             log.log(
@@ -178,6 +211,20 @@ class ProfileService:
                     {"$setUnion": [{"$ifNull": ["$active_days", []]}, [day]]}, 7,
                 ]},
             }
+            # Seed once from the historic presence set before the seven-day
+            # window changes. Two distinct dates per month suffice thereafter.
+            seed = {"$setUnion": [{"$ifNull": ["$active_days", []]},
+                                  {"$cond": [{"$ifNull": ["$activity_2026", False]}, ["$activity_2026"], []]}]}
+            fields["presence_days"] = {"$let": {
+                "vars": {"days": {"$ifNull": ["$presence_days", seed]}},
+                "in": {"$cond": [
+                    {"$gte": [{"$size": {"$filter": {
+                        "input": "$$days", "as": "d",
+                        "cond": {"$eq": [{"$substrBytes": ["$$d", 0, 7]}, day[:7]]},
+                    }}}, 2]},
+                    "$$days", {"$setUnion": ["$$days", [day]]},
+                ]},
+            }}
             if member.guild.id == MAIN_GUILD_ID and local_day.year == 2026:
                 # Retain proof beyond the seven-day cap. Only /perfil grants the pin.
                 fields["activity_2026"] = {"$ifNull": ["$activity_2026", day]}

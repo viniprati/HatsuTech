@@ -73,7 +73,7 @@ jobs:
           replica.close()
           PY
 
-      - name: Run unit tests for bot behavior and MongoDB integration tests for finance
+      - name: Run unit tests and MongoDB integration tests for finance and profiles
         env:
           HATSUTECH_TEST_MONGO_PORT: "27019"
         run: |

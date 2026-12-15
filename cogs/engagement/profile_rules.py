@@ -12,6 +12,7 @@ from datetime import date, datetime, timezone
 from typing import Any
 
 from .profile_legacy import LEGACY, SAO_PAULO, presence_days, ranking_periods
+from .profile_progress import BARISTA_IDS, attendance, treasure, victories
 
 MAIN_GUILD_ID = "609159041499004982"
 SUPPORTER_ROLE_ID = 1512225314502086746
@@ -32,6 +33,11 @@ ACHIEVEMENTS = (
     ("alma_da_guilda", "Alma da Guilda", "Contribua com 1.000 XP pessoais na guilda atual.", 1_000.0, "guild_xp"),
     ("campeao_de_eventos", "Campeão de Eventos", "Termine um evento em 1º com pontos. Empates valem.", 1.0, "event_win"),
     ("apoiador_do_cafe", "Apoiador do Café", "Mantenha a tag visível, um boost ou o cargo Apoiador.", 1.0, "supporter"),
+    ("triplice_coroa", "Tríplice Coroa", "Vença 3 edições de eventos em pelo menos 2 modalidades.", 3, "wins"),
+    ("coroa_do_cafe", "Coroa do Café", "Termine 3 meses no Top 3 do ranking de chat.", 3, "podiums"),
+    ("casa_sempre_aberta", "Casa Sempre Aberta", "Participe em 2 dias distintos a cada mês durante 12 meses seguidos.", 12, "months"),
+    ("tesouro_da_guilda", "Tesouro da Guilda", "Some 10.000 XP e ajude a pagar 2 expansões de vagas na mesma guilda.", 10_000, "team_xp"),
+    ("barista_mestre", "Barista Mestre", "Reúna as insígnias de participação. Criador e Legado ficam de fora.", len(BARISTA_IDS), "master"),
 )
 ACHIEVEMENT_IDS = tuple(item[0] for item in ACHIEVEMENTS)
 
@@ -120,30 +126,6 @@ def _member_xp(guild_doc: Any, user_id: str) -> float | None:
     return None
 
 
-def _event_win(event_docs: Any, user_id: str, *, is_main: bool, main_guild_id: str) -> bool | None:
-    found = False
-    for doc in event_docs or ():
-        if not isinstance(doc, dict):
-            continue
-        explicit_guild = doc.get("guild_id")
-        if explicit_guild is not None and str(explicit_guild) != main_guild_id:
-            continue
-        if explicit_guild is None and not is_main:
-            continue
-        scores = doc.get("last_event_scores")
-        if not isinstance(scores, dict) or not scores:
-            continue
-        clean = {str(k): _finite(v) for k, v in scores.items()}
-        clean = {k: v for k, v in clean.items() if v is not None and v > 0}
-        if not clean:
-            continue
-        found = True
-        best = max(clean.values())
-        if clean.get(str(user_id)) == best:
-            return True
-    return False if found else None
-
-
 def build_profile(
     facts: dict,
     *,
@@ -153,12 +135,16 @@ def build_profile(
     guild_doc: dict | None = None,
     profile_doc: dict | None = None,
     event_docs=(),
+    finals=(),
+    contributions=(),
+    slot_receipts=(),
     legacy_years=(),
     data_available: bool = True,
     now: datetime | None = None,
 ) -> dict:
     """Build a safe renderer payload from already-authorized facts."""
     now_utc = _safe_datetime(now) or datetime.now(timezone.utc)
+    today = now_utc.astimezone(SAO_PAULO).date()
     user_id = str(facts.get("user_id", ""))
     main_guild_id = str(facts.get("main_guild_id") or MAIN_GUILD_ID)
     data_guild_id = str(facts.get("data_guild_id") or facts.get("guild_id") or "")
@@ -173,7 +159,8 @@ def build_profile(
     chat_valid = db_ok and is_main and _doc_belongs(chat_doc, data_guild_id) and _user_matches(chat_doc, user_id)
     voice_valid = db_ok and is_main and _doc_belongs(voice_doc, data_guild_id) and _user_matches(voice_doc, user_id)
     economy_valid = db_ok and _doc_belongs(economy_doc, data_guild_id, allow_legacy=is_main) and _user_matches(economy_doc, user_id)
-    guild_valid = db_ok and is_main and _doc_belongs(guild_doc, data_guild_id)
+    guild_valid = (db_ok and is_main and _doc_belongs(guild_doc, data_guild_id)
+                   and str(guild_doc.get("server_id", data_guild_id)) == data_guild_id)
     chat = _finite(chat_doc.get("count", 0)) if chat_valid else None
     voice_seconds = _finite(voice_doc.get("time", 0)) if voice_valid else None
     voice_hours = voice_seconds / 3600 if voice_seconds is not None else None
@@ -191,7 +178,7 @@ def build_profile(
                 continue
             try:
                 parsed = date.fromisoformat(value)
-                if parsed <= now_utc.date():
+                if parsed <= today:
                     valid_days.add(parsed.isoformat())
             except ValueError:
                 continue
@@ -199,7 +186,14 @@ def build_profile(
     guild_xp = _member_xp(guild_doc, user_id) if guild_valid else None
     participation = bool((chat or 0) > 0 or (voice_seconds or 0) > 0) if (chat is not None or voice_seconds is not None) else None
     supporter = bool(facts.get("server_tag")) or bool(_safe_datetime(facts.get("premium_since"))) or SUPPORTER_ROLE_ID in role_ids
-    event_win = _event_win(event_docs, user_id, is_main=is_main, main_guild_id=main_guild_id) if db_ok and is_main else None
+    event_win = None
+    wins = modes = podiums = months = month_days = team_xp = expansions = None
+    if db_ok:
+        months, month_days = attendance(profile_doc, today)
+        if is_main:
+            event_win, wins, modes, podiums = victories(event_docs, finals, user_id, main_guild_id, today)
+            team_xp, expansions = treasure(guild_doc if guild_valid else None, guild_xp,
+                                            contributions, slot_receipts, user_id, main_guild_id)
 
     values = {
         "days": days, "chat": chat, "voice_hours": voice_hours,
@@ -208,26 +202,34 @@ def build_profile(
         "active_days": float(active_count) if active_count is not None else None,
         "guild_xp": guild_xp, "event_win": 1.0 if event_win else (0.0 if event_win is False else None),
         "supporter": 1.0 if supporter else 0.0,
+        "wins": wins, "podiums": podiums, "months": months, "team_xp": team_xp,
     }
+    secondary = {"wins": modes, "months": month_days, "team_xp": expansions}
     achievements = []
     newly_unlocked = []
     for aid, name, description, target, kind in ACHIEVEMENTS:
+        if kind == "master":
+            # Evaluated last, including unlocks first observed during this read.
+            earned = {a["id"] for a in achievements if a["unlocked"]}
+            values[kind] = len(earned & BARISTA_IDS) if db_ok and is_main else None
         current = values[kind]
         available = current is not None
-        unlocked_now = bool(available and current >= target)
+        ratio = min(1.0, current / target) if available else 0.0
+        if available and kind in ("wins", "team_xp"):
+            ratio = min(ratio, secondary[kind] / 2)
+        unlocked_now = ratio >= 1
         # Supporter is a live entitlement; a stale earned record must not retain it.
         unlocked = unlocked_now if aid == "apoiador_do_cafe" else unlocked_now or _earned(profile_doc, aid)
-        progress = 1.0 if unlocked else (max(0.0, min(1.0, current / target)) if available else 0.0)
+        progress = 1.0 if unlocked else ratio
         if db_ok and unlocked_now and not _earned(profile_doc, aid):
             newly_unlocked.append(aid)
         achievements.append({"id": aid, "name": name, "description": description, "progress": progress,
                              "unlocked": unlocked, "current": current if current is not None else 0.0,
-                             "target": target, "available": available})
+                             "target": target, "available": available, "secondary": secondary.get(kind)})
 
     # Keep legacy separate: only confirmed editions exist in the collection.
     legacy = []
     if is_main and real_guild_id == main_guild_id:
-        today = now_utc.astimezone(SAO_PAULO).date()
         years = set(legacy_years)
         if db_ok and has_legacy_activity(profile_doc, chat_doc, voice_doc, main_guild_id, user_id, today):
             years.add(2026)
