@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 
 from config import MAIN_GUILD_ID
 from database import guilds_col, run_transaction
-from .finance import membership_signature, utc_date
+from .finance import archive_member_xp, membership_signature, utc_date
 
 
 def main_server_scope():
@@ -16,6 +16,28 @@ def read_memberships(user_id=None):
     if user_id is not None:
         query["members.user_id"] = {"$in": [user_id, str(user_id)]}
     return list(guilds_col.find(query, {"leader_id": 1, "members.user_id": 1, "members.joined_at": 1}))
+
+
+def remove_member(team_id, member_id, *, leader_id=None):
+    """Check authorization and move XP in the same transaction as leave/kick."""
+    ids = [member_id, str(member_id)]
+    query = {"_id": team_id, "members.user_id": {"$in": ids}, **main_server_scope()}
+    if leader_id is None:
+        query["leader_id"] = {"$nin": ids}
+    elif leader_id != member_id:
+        query["leader_id"] = {"$in": [leader_id, str(leader_id)]}
+    else:
+        return False
+
+    def apply(session):
+        current = guilds_col.find_one(query, session=session)
+        if not current:
+            return False
+        archive_member_xp(session, current, (m for m in current["members"] if m["user_id"] in ids))
+        guilds_col.update_one(query, {"$pull": {"members": {"user_id": {"$in": ids}}}}, session=session)
+        return True
+
+    return run_transaction(apply)
 
 
 def remove_departed(snapshot, absent_ids, present_ids):
@@ -49,6 +71,7 @@ def remove_departed(snapshot, absent_ids, present_ids):
         stored_ids = [record["user_id"] for record in current["members"] if int(record["user_id"]) in departed]
         if not stored_ids:
             return 0
+        archive_member_xp(session, current, (m for m in current["members"] if int(m["user_id"]) in departed))
         update["$pull"] = {"members": {"user_id": {"$in": stored_ids}}}
         guilds_col.update_one(query, update, session=session)
         return len(set(map(int, stored_ids)))
