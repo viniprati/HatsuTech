@@ -5,6 +5,21 @@ arquivo. O projeto segue [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-15
+
+### Added
+
+- cinco insígnias no `/perfil` com arte e progresso próprios. Tríplice Coroa,
+  Coroa do Café, Casa Sempre Aberta, Tesouro da Guilda e Barista Mestre
+  podem ocupar qualquer um dos três espaços de destaque.
+
+### Changed
+
+- **Ver conquistas** exibe 15 insígnias regulares em duas mensagens privadas.
+  As edições Legado continuam fora do total.
+- o bot preserva os resultados finais de eventos, os pódios mensais de chat,
+  os dias de presença e as contribuições pessoais por guilda.
+
 ## [1.3.0] - 2026-12-15
 
 ### Added
@@ -141,3 +156,4 @@ Primeira versao de codigo formalmente identificada e publicada na branch
 [1.1.0]: https://github.com/viniprati/HatsuTech/compare/v1.0.4...v1.1.0
 [1.2.1]: https://github.com/viniprati/HatsuTech/compare/99210aa...b433ba7
 [1.3.0]: https://github.com/viniprati/HatsuTech/compare/fa64347...2e0c8fd
+[1.3.1]: https://github.com/viniprati/HatsuTech/compare/e777e25...62e81c4
