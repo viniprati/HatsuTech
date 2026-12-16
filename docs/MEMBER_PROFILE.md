@@ -3,7 +3,7 @@
 `/perfil` mostra o cartão do próprio autor. Não aceita outro usuário como alvo.
 A resposta é privada por padrão. `publico:True` compartilha o cartão no canal.
 O cartão público contém nome, avatar, ingresso, VIP, guilda, pontos, saldos,
-descrição, total de conquistas e até três insígnias em destaque. A descrição
+descrição, total de conquistas regulares e até três insígnias em destaque. A descrição
 acessível do anexo repete os dados do cartão. A coleção e a edição dos destaques
 continuam privadas mesmo quando o membro compartilha o cartão.
 
@@ -14,8 +14,8 @@ continuam privadas mesmo quando o membro compartilha o cartão.
   e a data de ingresso aparece no rodapé.
 - Em `sobre`, escreva até 100 caracteres. Um espaço limpa a descrição salva.
 - **Ver conquistas** abre duas mensagens privadas no mesmo clique. A primeira
-  traz o total do catálogo e as dez insígnias originais. A segunda reúne os
-  cinco Desafios do Café, os reconhecimentos especiais e as edições Legado
+  traz o total regular e as dez insígnias originais. A segunda reúne Tesouro
+  da Guilda, Barista Mestre, as triunfantes, os reconhecimentos especiais e as edições Legado
   obtidas. Em cada grupo regular, as metas pendentes aparecem primeiro.
   Depois vêm as desbloqueadas, começando
   pelos destaques, e as que estão sem dados. A lista mostra os requisitos e o
@@ -24,15 +24,15 @@ continuam privadas mesmo quando o membro compartilha o cartão.
   arredondadas para baixo em décimos para não antecipar um desbloqueio.
   "Dados indisponíveis" indica que não há contagem confiável para a meta.
   A mesma moldura dourada identifica os destaques na lista e no cartão.
-  O denominador segue o catálogo regular, hoje com 15 itens incluindo Criador
-  da Hatsu e Barista Mestre. Legado e os reconhecimentos especiais ficam fora do total.
+  O denominador segue o catálogo regular, hoje com 12 itens incluindo Criador
+  da Hatsu e Barista Mestre. As triunfantes têm um contador próprio na coleção.
 - **Destacar insígnias** abre um formulário com a seleção atual. Escolha até
   três insígnias desbloqueadas e envie para salvar. Desmarque todas e envie para
   remover os destaques. Fechar sem enviar mantém a seleção. A confirmação é
   privada e a mudança aparece no próximo `/perfil`. Cartões anteriores permanecem
   intactos. Sem preferência salva, o cartão usa até três conquistas regulares.
-  Legado e os reconhecimentos especiais aparecem no cartão só por escolha do membro e dividem
-  esses três espaços. Uma seleção vazia salva continua vazia.
+  Triunfantes, Legado e reconhecimentos especiais aparecem no cartão só por escolha
+  do membro e dividem esses três espaços. Uma seleção vazia salva continua vazia.
 
 Há um intervalo de vinte segundos por membro/servidor e no máximo dois cartões
 em geração simultânea. Os botões expiram em até três minutos e só aceitam o
@@ -53,11 +53,8 @@ Não há concessão de cargos, prêmios econômicos ou notificações por DM.
 | Alma da Guilda | Contribuição pessoal de 1.000 XP na guilda atual. O XP total da guilda não concede a insígnia sozinho. |
 | Campeão de Eventos | Maior pontuação positiva em um evento encerrado; empates concedem a ambos. |
 | Apoiador do Café | Tag visível do servidor, boost atual ou cargo Apoiador. É uma condição atual. |
-| Tríplice Coroa | 3 edições vencidas, com vitórias em ao menos 2 modalidades. Empates na maior pontuação positiva contam. |
-| Coroa do Café | Top 3 no fechamento de 3 meses distintos do chat. Os meses podem ser alternados. |
-| Casa Sempre Aberta | Ao menos 2 dias de lobby ou voz em cada um de 12 meses consecutivos. |
 | Tesouro da Guilda | 10.000 XP pessoais e participação financeira em 2 expansões de vagas concluídas na mesma guilda. |
-| Barista Mestre | As 13 conquistas de participação listadas abaixo, avaliadas depois das demais na mesma consulta. |
+| Barista Mestre | As 10 conquistas regulares de participação, avaliadas na mesma consulta. Criador da Hatsu é exclusivo e fica de fora. |
 
 Pontos de chat e horas de voz incluem os bônus existentes do ranking; não são
 contagens literais de mensagens nem tempo de call sem bônus. A maior categoria
@@ -106,7 +103,27 @@ Para a outra modalidade, selecione **Evento 2** no campo opcional `modalidade`.
 - O registro fica em `profile_finals` com a edição, modalidade, vencedores e
   confirmação de cada vencedor. O perfil não divulga o responsável pelo registro.
 
-### Fontes e cobertura dos desafios
+## Conquistas triunfantes
+
+**Ver conquistas** mostra um total separado de **X de 4** no Animes Café.
+Essas conquistas são permanentes e ficam fora da meta de Barista Mestre.
+A mudança de categoria preserva os IDs, as datas de conquista e os destaques
+salvos. Nenhuma migração é necessária.
+
+| Insígnia | Evidência necessária |
+| --- | --- |
+| Tríplice Coroa | 3 edições vencidas, com vitórias em ao menos 2 modalidades. Empates na maior pontuação positiva contam. |
+| Coroa do Café | Top 3 no fechamento de 3 meses distintos do chat. Os meses podem ser alternados. |
+| Casa Sempre Aberta | Ao menos 2 dias de lobby ou voz em cada um de 12 meses consecutivos. |
+| Guardião do Legado | 2 edições distintas do Legado do Café, hoje 2025 e 2026. |
+
+**Guardião do Legado** (`guardiao_do_legado`) usa as edições confirmadas no
+servidor principal. Quem já tem as duas recebe a ampulheta ao abrir `/perfil`.
+Quem ganhar a segunda durante a consulta recebe ambas na mesma gravação.
+Várias provas de um mesmo ano contam uma vez. A ampulheta usa as cores de
+2025 e 2026 e pode ser destacada sem ocupar os espaços das duas xícaras.
+
+## Fontes e cobertura dos desafios
 
 **Tríplice Coroa** usa as modalidades de evento do lobby (`config`) e do
 segundo canal (`config2`). A consulta aproveita o último resultado final
@@ -160,16 +177,15 @@ no requisito menos avançado.
 **Barista Mestre** considera o conjunto explícito `BARISTA_IDS` em
 `cogs/engagement/profile_progress.py`. Entram `lenda_do_cafe`, `cafeinado`,
 `voz_do_cafe`, `maratonista`, `primeiro_gole`, `presenca_marcante`,
-`alma_da_guilda`, `campeao_de_eventos`, `apoiador_do_cafe`, `triplice_coroa`,
-`coroa_do_cafe`, `casa_sempre_aberta` e `tesouro_da_guilda`. O Apoiador precisa
-estar ativo no momento da concessão. Depois de concedido, Barista Mestre
-permanece. Criador da Hatsu, Legado e o próprio Barista ficam de fora.
+`alma_da_guilda`, `campeao_de_eventos`, `apoiador_do_cafe` e `tesouro_da_guilda`.
+O Apoiador precisa estar ativo no momento da concessão. Depois de concedido, Barista Mestre
+permanece. Quem já reúne as dez recebe Barista na próxima consulta ao perfil.
 
 ## Reconhecimentos especiais
 
 **Idealizador da Hatsu** e **Beta Tester** aparecem em **Ver conquistas**.
-Ambas podem ser destacadas junto às regulares e ao Legado, com um limite
-conjunto de três. Elas ficam fora do total de 15 e das 13 metas do Barista
+Ambas podem ser destacadas junto às demais insígnias, com um limite
+conjunto de três. Elas ficam fora do total de 12 e das 10 metas do Barista
 Mestre. Um cartão público só identifica um reconhecimento se o autor o destacar.
 
 ### Como registrar uma ideia implementada
@@ -263,7 +279,7 @@ a presença do bot e a disponibilidade do Discord.
 ## Legado do Café
 
 As edições são independentes e exclusivas do servidor principal. Uma conta pode
-obter ambas. O total **X de 15** considera só as conquistas regulares, inclusive
+obter ambas. O total **X de 12** considera só as conquistas regulares, inclusive
 no texto alternativo. As edições usam os IDs `legado_do_cafe_2025` e
 `legado_do_cafe_2026`.
 
@@ -318,7 +334,7 @@ Consulte registros externos para complementar os períodos perdidos.
 
 Os dados ficam em `member_profiles`, com `_id` `guild_id:user_id`, IDs string,
 preferências, as datas de presença descritas acima e um mapa de primeiras
-concessões para as regulares, as duas edições Legado e Idealizador da Hatsu.
+concessões para as regulares, as triunfantes, as duas edições Legado e Idealizador da Hatsu.
 O índice composto por `guild_id`/`user_id` é criado pela inicialização existente.
 Conteúdo de mensagens e avatares não são armazenados por esta feature.
 
@@ -349,22 +365,23 @@ de gravação nunca são apresentadas como personalização salva.
 
 ## Arte e operação
 
-Os 25 pares de SVGs e PNGs transparentes estão em `assets/profile/badges/`.
+Os 26 pares de SVGs e PNGs transparentes estão em `assets/profile/badges/`.
 `python scripts/build_profile_assets.py` reconstrói ambos a partir das mesmas
 geometrias com Pillow. Montserrat e sua licença OFL estão em `assets/profile/fonts/`.
 As cenas em `assets/profile/themes/` e o avatar padrão `assets/profile/guest.jpg`
 foram ilustrados com ImageGen. Não há chamada a uma IA ou serviço de imagem
 na execução do bot. O cache armazena somente arte do projeto e fontes.
 
-O painel usa `LayoutView`, `Section` e `Thumbnail` do discord.py 2.7.1. A
-primeira mensagem usa até 37 componentes e dez anexos. A segunda usa até
-nove anexos, incluindo os dois reconhecimentos especiais e Legado. A edição usa um seletor opcional
-dentro de um formulário para permitir rever a escolha antes de enviar.
+O painel usa `LayoutView`, `Section` e `Thumbnail` do discord.py 2.7.1. Cada
+mensagem usa até 37 componentes e dez anexos. O formulário de edição inclui
+um seletor opcional para rever a escolha antes de enviar.
 
 `python scripts/preview_profile.py --theme sakura` gera uma prévia fictícia em
 `scripts/output/profile_preview.png`. Escolha `--theme cafe|sakura|midnight`,
 `--case empty|partial|progress|full|offline` e `--featured 0|1|2|3`. Adicione `--legacy`
-ao caso padrão para simular as duas edições sem ler listas privadas. Para gerar também
+ao caso padrão para destacar as duas edições e o Guardião sem ler listas privadas.
+Use `--triumphs scripts/output/triunfantes.png` para exibir só a seção das triunfantes.
+Para gerar também
 uma simulação da coleção em largura de celular, execute
 
 ```bash

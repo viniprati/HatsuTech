@@ -10,7 +10,7 @@ os.environ["MONGO_URI"] = ""
 
 from cogs.engagement.commands.perfil_command import badge_status
 from cogs.engagement.profile_progress import BARISTA_IDS, funded_expansions
-from cogs.engagement.profile_rules import ACHIEVEMENT_IDS, MAIN_GUILD_ID, build_profile
+from cogs.engagement.profile_rules import ACHIEVEMENT_IDS, MAIN_GUILD_ID, TRIUMPH_IDS, build_profile
 from cogs.ranks import cog as ranks, monthly_chat
 from cogs.ranks.event_final import close_event
 
@@ -24,7 +24,7 @@ def final(kind, edition, uid="42"):
 
 def badge(aid, now=NOW, **kwargs):
     profile = build_profile(FACTS, now=now, **kwargs)
-    return next(b for b in profile["achievements"] if b["id"] == aid)
+    return next(b for b in profile["achievements"] + profile["triumphs"] if b["id"] == aid)
 
 
 def receipt(seq, amount, reserve=None, team="A", actor="42"):
@@ -127,24 +127,35 @@ class ChallengeTests(unittest.TestCase):
 
     def test_master_is_awarded_with_last_goal_and_survives_a_reset(self):
         self.assertEqual(BARISTA_IDS, set(ACHIEVEMENT_IDS) - {"barista_mestre", "criador_da_hatsu"})
-        self.assertEqual(len(BARISTA_IDS), 13)
-        stored = {"earned": {key: NOW for key in BARISTA_IDS - {"coroa_do_cafe"}}}
+        self.assertEqual(len(BARISTA_IDS), 10)
+        self.assertTrue(BARISTA_IDS.isdisjoint(TRIUMPH_IDS))
+        stored = {"earned": dict.fromkeys(BARISTA_IDS - {"cafeinado"}, NOW)}
         facts = dict(FACTS, server_tag=True)
-        finals = [final("chat_month", m) for m in ("2026-01", "2026-03", "2026-05")]
         partial = build_profile(dict(facts, owner_id=42), now=NOW, profile_doc=stored, legacy_years={2025, 2026})
         self.assertFalse(partial["achievements"][-1]["unlocked"])
-        self.assertEqual(partial["achievements"][-1]["current"], 12)
-        result = build_profile(facts, now=NOW, profile_doc=stored, finals=finals)
-        self.assertEqual(result["newly_unlocked"], ["coroa_do_cafe", "barista_mestre"])
+        self.assertEqual(partial["achievements"][-1]["current"], 9)
+        result = build_profile(facts, now=NOW, profile_doc=stored, chat_doc={"count": 10000})
+        self.assertFalse(any(b["unlocked"] for b in result["triumphs"]))
+        self.assertEqual(result["newly_unlocked"], ["cafeinado", "barista_mestre"])
         stored["earned"].update(dict.fromkeys(result["newly_unlocked"], NOW))
-        stored["featured"] = ["barista_mestre", "triplice_coroa", "coroa_do_cafe"]
+        stored["featured"] = ["barista_mestre"]
         again = build_profile(FACTS, now=NOW, profile_doc=stored)
         self.assertEqual(again["featured"], stored["featured"])
         self.assertFalse(again["newly_unlocked"])
 
+    def test_promoted_badges_keep_existing_awards_and_featured_order(self):
+        old_ids = ["coroa_do_cafe", "casa_sempre_aberta", "triplice_coroa"]
+        stored = {"earned": dict.fromkeys(old_ids, NOW), "featured": old_ids}
+        profile = build_profile(FACTS, now=NOW, profile_doc=stored)
+        self.assertTrue(set(old_ids).isdisjoint(ACHIEVEMENT_IDS))
+        self.assertEqual({b["id"] for b in profile["triumphs"] if b["unlocked"]}, set(old_ids))
+        self.assertEqual(profile["featured"], old_ids)
+        self.assertEqual(profile["achievements"][-1]["current"], 0)
+        self.assertFalse(profile["newly_unlocked"])
+
     def test_unavailable_never_appears_as_zero(self):
         profile = build_profile(FACTS, data_available=False)
-        for goal in profile["achievements"][-5:]:
+        for goal in profile["achievements"][-2:] + profile["triumphs"]:
             self.assertEqual(badge_status(goal, []), ("locked", "Dados indisponíveis"))
         self.assertEqual(profile["newly_unlocked"], [])
 

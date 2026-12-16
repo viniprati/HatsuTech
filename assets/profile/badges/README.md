@@ -23,6 +23,7 @@ O texto da coleção distingue a ausência de dados do progresso zero.
 | Tríplice Coroa | Coroa de três chamas e esmeralda | Três vitórias em duas modalidades |
 | Coroa do Café | Grão coroado entre louros | Três pódios mensais de chat |
 | Casa Sempre Aberta | Fachada com porta aberta e vitrine acesa | Doze meses de presença |
+| Guardião do Legado | Ampulheta dourada com areia rosa e verde | Duas edições distintas do Legado do Café |
 | Tesouro da Guilda | Baú de grãos com brasão | XP pessoal e financiamento de expansões |
 | Barista Mestre | Porcelana preta e vapor em forma de coroa | Coleção de participação completa |
 | Idealizador da Hatsu | Lâmpada com filamento de grão de café | Bronze, Prata, Ouro e Diamante com 1, 3, 5 e 10 ideias implementadas |
@@ -36,7 +37,7 @@ As duas edições Legado compartilham a mesma geometria. Os dígitos são traça
 vetores, sem depender de fontes instaladas. A coleção só exibe edições obtidas.
 
 Edite as geometrias de 64 unidades em `scripts/build_profile_assets.py`.
-Execute `python scripts/build_profile_assets.py` para reconstruir os 25 SVGs e
+Execute `python scripts/build_profile_assets.py` para reconstruir os 26 SVGs e
 seus PNGs transparentes de 256 px. Os dois formatos usam os mesmos caminhos.
 O bot usa os PNGs empacotados, sem motor SVG na hospedagem.
 

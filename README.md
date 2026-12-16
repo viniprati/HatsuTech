@@ -29,9 +29,11 @@ main areas are:
 weighted voice ranking hours, balances and unlocked achievement count.
 It is private by default. Use `publico:True` to share it.
 Set `tema` (Café, Sakura or Meia-noite) and `sobre` (up to 100 characters) in the
-same command. The buttons open your private collection of 15 regular badges,
-two special recognitions and earned Legacy editions, or let you feature up to three unlocked badges
-on future cards. All settings belong to the requesting member and server.
+same command. The private collection includes 12 regular badges, four triumphant
+achievements, two special recognitions and earned Legacy editions. Barista Mestre
+requires the ten regular participation badges. Two distinct Legacy editions unlock
+Guardião do Legado in Animes Café. Feature up to three unlocked badges from any
+category on future cards. Settings belong to the requesting member and server.
 
 Only accounts listed in `ADMIN_AUDIT_DM_USER_IDS` can credit an approved
 idea with `/ideia_implementada membro:@Membro ideia:Filtro de temas`.

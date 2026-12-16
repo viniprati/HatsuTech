@@ -16,7 +16,7 @@ if __name__ == "__main__":
     os.environ["MONGO_URI"] = ""  # Package initialization must not connect to a configured database.
 
 from cogs.engagement.commands.perfil_command import THEMES, _collection_files, collection_pages, collection_view
-from cogs.engagement.profile_renderer import BADGE_SPECS, PALETTE, _badge_image, _font, render_profile
+from cogs.engagement.profile_renderer import BADGE_SPECS, TRIUMPH_SPECS, PALETTE, _badge_image, _font, render_profile
 from cogs.engagement.profile_rules import MAIN_GUILD_ID, build_profile
 from cogs.engagement.profile_beta import confirmed_stay
 from cogs.engagement.profile_special import BETA, BETA_LEVELS, IDEALIZADOR, LEVELS, BetaState, level_art
@@ -34,22 +34,21 @@ def sample_profile(theme="cafe", case="partial", featured=3, legacy=False, ideas
     )
     pins = ["criador_da_hatsu", "lenda_do_cafe", "cafeinado"]
     if legacy:
-        pins = ["legado_do_cafe_2025", "legado_do_cafe_2026", "cafeinado"]
+        pins = ["legado_do_cafe_2025", "guardiao_do_legado", "legado_do_cafe_2026"]
     pins = ([IDEALIZADOR] if ideas else []) + ([BETA] if beta and beta.eligible else []) + pins
     month = "2026-01" if legacy else "2025-12"
     progress = case == "progress"
     finals, slots, days = [], [], []
     if full or progress:
-        modes = ["config", "config", "config2" if full else "config"]
+        modes = ["config", "config", "config2"] if full else ["config"]
         editions = [(mode, str(i)) for i, mode in enumerate(modes)]
-        editions.extend(("chat_month", m) for m in ["2026-01", "2026-03", "2026-07"][:3 if full else 2])
+        if full:
+            editions.extend(("chat_month", m) for m in ("2026-01", "2026-03", "2026-07"))
         finals = [dict(kind=kind, edition=edition, winners=["42"], guild_id=MAIN_GUILD_ID)
                   for kind, edition in editions]
         slots = [dict(_id=i, guild_id="demo", type="slot_purchase", actor_id="42",
                       amount=1500, from_personal=1500, from_reserve=0) for i in range(2 if full else 1)]
-        days = [f"2026-{m:02}-0{d}" for m in range(1 if full else 6, 13) for d in (1, 2)]
-        if progress:
-            days.pop()
+        days = [f"2026-{m:02}-0{d}" for m in range(1 if full else 11, 13) for d in (1, 2)]
     return build_profile(
         facts, now=now, data_available=case != "offline", idea_count=ideas,
         legacy_years={2025} if legacy else set(),
@@ -69,7 +68,7 @@ def sample_profile(theme="cafe", case="partial", featured=3, legacy=False, ideas
     )
 
 
-async def collection_preview(profile, *, special_only=False):
+async def collection_preview(profile, *, section=None):
     """Use the actual serialized labels and attachments. Discord controls final typography and wrapping."""
     components, icons = [], {}
     for page in range(len(collection_pages(profile))):
@@ -78,9 +77,10 @@ async def collection_preview(profile, *, special_only=False):
         components.extend(collection_view(profile, artwork=True, page=page).to_components())
         for file in _collection_files(profile, page=page):
             icons[file.filename] = Image.open(file.fp).convert("RGBA")
-    if special_only:
-        start = next(i for i, c in enumerate(components) if c.get("content", "").startswith("## Reconhecimentos"))
-        components = components[start:start + 1 + len(profile["special"])]
+    if section:
+        heading = {"special": "## Reconhecimentos", "triumphs": "## Conquistas triunfantes"}[section]
+        start = next(i for i, c in enumerate(components) if c.get("content", "").startswith(heading))
+        components = components[start:start + 1 + len(profile[section])]
     canvas = Image.new("RGB", (720, 6200), "#222327")
     draw = ImageDraw.Draw(canvas)
     y = 28
@@ -115,21 +115,22 @@ async def collection_preview(profile, *, special_only=False):
 
 
 def challenge_preview():
-    pins = [aid for aid, (_, kind, _) in BADGE_SPECS.items()
-            if kind in {"wins", "podiums", "months", "team_xp", "master"}]
-    canvas = Image.new("RGB", (1250, 650), "#222327")
+    pins = {aid: spec for aid, spec in BADGE_SPECS.items() if spec[1] in {"team_xp", "master"}}
+    pins.update(TRIUMPH_SPECS)
+    width = 250 * len(pins)
+    canvas = Image.new("RGB", (width, 650), "#222327")
     draw = ImageDraw.Draw(canvas)
     for i, (theme, title) in enumerate(THEMES.items()):
         y = 332 + i * 106
         palette = PALETTE[theme]
-        draw.rectangle((0, y, 1250, y+106), fill=palette["bg"])
+        draw.rectangle((0, y, width, y+106), fill=palette["bg"])
         draw.text((30, y+53), title, font=_font(22, True), fill=palette["accent"], anchor="lm")
     for i, aid in enumerate(pins):
         x = 125 + i * 250
-        draw.text((x, 225), BADGE_SPECS[aid][0], font=_font(20, True), fill="#FFF9EF", anchor="mm")
+        draw.text((x, 225), pins[aid][0], font=_font(20, True), fill="#FFF9EF", anchor="mm")
         for state, size, cx, cy in [
             ("unlocked", 182, x, 110), ("locked", 52, x-35, 282), ("unlocked", 52, x+35, 282),
-            *(("featured", 66, 275 + 210*i, 385 + 106*j) for j in range(len(THEMES))),
+            *(("featured", 66, 250 + 225*i, 385 + 106*j) for j in range(len(THEMES))),
         ]:
             icon = _badge_image(aid, state).resize((size, size), Image.Resampling.LANCZOS)
             canvas.paste(icon, (cx-size//2, cy-size//2), icon)
@@ -169,6 +170,7 @@ def main() -> int:
     parser.add_argument("--challenges", type=Path, help="Enamel pin artwork across all three themes")
     parser.add_argument("--special", type=Path, help="Both recognitions at all four levels on all themes")
     parser.add_argument("--recognitions", type=Path, help="Only the special recognition section of the collection")
+    parser.add_argument("--triumphs", type=Path, help="Only the triumphant achievements section of the collection")
     parser.add_argument("--ideas", type=int, default=0, help="Fictional count of confirmed ideas")
     parser.add_argument("--beta", "--beta-days", type=int, nargs="?", const=42, help="Full days in the test server")
     parser.add_argument("--featured", type=int, choices=range(4), default=3)
@@ -182,9 +184,10 @@ def main() -> int:
     if args.special:
         args.special.parent.mkdir(parents=True, exist_ok=True)
         special_preview().save(args.special)
-    if args.recognitions:
-        args.recognitions.parent.mkdir(parents=True, exist_ok=True)
-        asyncio.run(collection_preview(profile, special_only=True)).save(args.recognitions)
+    for section, path in (("special", args.recognitions), ("triumphs", args.triumphs)):
+        if path:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            asyncio.run(collection_preview(profile, section=section)).save(path)
     if args.challenges:
         args.challenges.parent.mkdir(parents=True, exist_ok=True)
         challenge_preview().save(args.challenges)

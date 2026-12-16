@@ -72,7 +72,7 @@ class RecognitionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(before["achievements"], after["achievements"])
         self.assertEqual(profile_description(before), profile_description(after))
         self.assertEqual(render_profile(before), render_profile(after))
-        self.assertIn("0 de 15", profile_description(after))
+        self.assertIn("0 de 12", profile_description(after))
         self.assertFalse({IDEALIZADOR, BETA} & BARISTA_IDS)
         self.assertNotIn(BETA, after["newly_unlocked"])
         self.assertNotIn(BETA, panel._unlocked(profile(0, stored={
@@ -82,7 +82,7 @@ class RecognitionTests(unittest.IsolatedAsyncioTestCase):
     async def test_current_level_in_text_and_image_with_legacy_and_full_catalog(self):
         p = sample_profile(case="full", legacy=True, ideas=4, beta_days=81)
         self.assertEqual(len(panel.collection_pages(p)), 2)
-        self.assertIn("15 de 15", profile_description(p))
+        self.assertIn("12 de 12", profile_description(p))
         for artwork in (True, False):
             view = panel.collection_view(p, artwork, page=1)
             self.assertLessEqual(view.total_children_count, 40)
@@ -94,11 +94,11 @@ class RecognitionTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn(phrase, text)
             self.assertNotIn(str(BETA_GUILD_ID), text)
         files = {f.filename: f.fp.getvalue() for f in panel._collection_files(p, 1)}
-        self.assertEqual(len(files), 9)
+        self.assertEqual(len(files), 10)
         self.assertEqual(files[f"{IDEALIZADOR}.png"], badge_png(f"{IDEALIZADOR}_prata", "featured"))
         self.assertEqual(files[f"{BETA}.png"], badge_png(f"{BETA}_prata", "featured"))
         modal = panel.FeaturedModal(panel.ProfileView(None, 42, int(MAIN_GUILD_ID), p))
-        self.assertEqual(len(modal.names), 19)
+        self.assertEqual(len(modal.names), 20)
         self.assertEqual(modal.select.max_values, 3)
         self.assertEqual([item.value for item in modal.select.options if item.default], p["featured"])
         self.assertIn("Prata", modal.names[IDEALIZADOR])

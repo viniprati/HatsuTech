@@ -19,6 +19,7 @@ GID = str(service.MAIN_GUILD_ID)
 FACTS = {"guild_id": GID, "data_guild_id": GID, "main_guild_id": GID, "user_id": "42"}
 NOW = datetime(2026, 12, 15, 12, tzinfo=timezone.utc)
 Y25, Y26 = (entry[0] for entry in legacy.LEGACY.values())
+GUARDIAN = "guardiao_do_legado"
 
 
 def editions(facts=FACTS, now=NOW, **kwargs):
@@ -37,9 +38,29 @@ class LegacyRulesTests(unittest.TestCase):
                     )
                     expected = ([Y25] if listed else []) + ([Y26] if active else [])
                     self.assertEqual([a["id"] for a in profile["legacy"]], expected)
-                    self.assertEqual(profile["newly_unlocked"], expected)
+                    guardian = next(b for b in profile["triumphs"] if b["id"] == GUARDIAN)
+                    self.assertEqual(guardian["current"], len(expected))
+                    self.assertEqual(guardian["unlocked"], listed and active)
+                    self.assertEqual(profile["newly_unlocked"], expected + ([GUARDIAN] if listed and active else []))
                     self.assertEqual(profile["featured"], expected[::-1])
-                    self.assertIn("0 de 15", profile_description(profile))
+                    self.assertIn("0 de 12", profile_description(profile))
+
+    def test_guardian_requires_two_distinct_confirmed_editions_and_is_permanent(self):
+        stored = {"earned": {Y26: NOW, Y25: "invalid"}, "featured": [GUARDIAN]}
+        first = build_profile(FACTS, now=NOW, profile_doc=stored, legacy_years=[2026, 2026, 2027])
+        self.assertEqual(first["featured"], [])
+        self.assertEqual(first["newly_unlocked"], [])
+        second = build_profile(FACTS, now=NOW, profile_doc=stored, legacy_years=[2025])
+        self.assertEqual(second["newly_unlocked"], [Y25, GUARDIAN])
+        self.assertEqual(second["featured"], [GUARDIAN])
+        stored["earned"].update({Y25: NOW, GUARDIAN: NOW})
+        for online in (True, False):
+            again = build_profile(FACTS, now=NOW, profile_doc=stored, data_available=online)
+            self.assertEqual(again["newly_unlocked"], [])
+            self.assertEqual(again["featured"], [GUARDIAN])
+        other = build_profile(dict(FACTS, guild_id="123"), now=NOW, profile_doc=stored)
+        self.assertEqual(other["featured"], [])
+        self.assertNotIn(GUARDIAN, [b["id"] for b in other["triumphs"]])
 
     def test_valid_activity_keys_and_only_scoped_voice(self):
         for kind, key in (("daily", "2026-12-15"), ("weekly", "2026-00"), ("monthly", "2026-01")):
@@ -102,12 +123,13 @@ class LegacyRulesTests(unittest.TestCase):
 
     def test_hidden_editions_do_not_leak_on_a_shared_card(self):
         profile = sample_profile(legacy=True, featured=0)
-        regular = dict(profile, legacy=[])
+        regular = dict(profile, legacy=[], triumphs=[])
         self.assertEqual(profile_description(profile), profile_description(regular))
         self.assertEqual(render_profile(profile), render_profile(regular))
         full = sample_profile(case="full", legacy=True)
-        self.assertIn("15 de 15", profile_description(full))
-        self.assertEqual(full["featured"], [Y25, Y26, "cafeinado"])
+        self.assertIn("12 de 12", profile_description(full))
+        self.assertIn("Guardião do Legado", profile_description(full))
+        self.assertEqual(full["featured"], [Y25, GUARDIAN, Y26])
 
 
 class LegacyServiceTests(unittest.IsolatedAsyncioTestCase):
@@ -141,8 +163,8 @@ class LegacyServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(read(FACTS, "removed")["legacy"][0]["id"], Y25)
         writes.assert_called_once()
         (self.private / "legado-2026.txt").write_text("42\n", encoding="utf8")
-        self.assertEqual(read(FACTS, "supplement")["newly_unlocked"], [Y26])
-        self.assertEqual(writes.call_args.args[1]["$min"], {f"earned.{Y26}": NOW})
+        self.assertEqual(read(FACTS, "supplement")["newly_unlocked"], [Y26, GUARDIAN])
+        self.assertEqual(writes.call_args.args[1]["$min"], {f"earned.{Y26}": NOW, f"earned.{GUARDIAN}": NOW})
 
     def test_alternative_evidence_is_scoped_and_skipped_after_confirmation(self):
         read = service.ProfileService.read_profile

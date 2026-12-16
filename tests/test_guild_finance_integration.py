@@ -404,6 +404,10 @@ class GuildFinanceIntegrationTests(LocalMongoTestCase):
 
 
 class ProfileEvidenceIntegrationTests(LocalMongoTestCase):
+    @staticmethod
+    def triumph(profile, aid):
+        return next(badge for badge in profile["triumphs"] if badge["id"] == aid)
+
     def read(self, uid=2):
         facts = {"guild_id": str(self.server), "data_guild_id": str(self.server),
                  "user_id": str(uid), "server_tag": True}
@@ -582,6 +586,24 @@ class ProfileEvidenceIntegrationTests(LocalMongoTestCase):
         with patch.object(profile_service, "listed_years", return_value=set()):
             asyncio.run(simulate())
 
+    def test_existing_collection_grants_guardian_and_master_once_without_resetting_highlights(self):
+        key = f"{self.server}:2"
+        featured = ["triplice_coroa", "legado_do_cafe_2025", "legado_do_cafe_2026"]
+        self.db.member_profiles.insert_one({
+            "_id": key, "earned": dict.fromkeys([*BARISTA_IDS, *featured], self.now), "featured": featured,
+        })
+        first = self.read()
+        self.assertCountEqual(first["newly_unlocked"], ["barista_mestre", "guardiao_do_legado"])
+        saved = self.db.member_profiles.find_one({"_id": key})["earned"]
+        self.assertEqual(set(saved), {*BARISTA_IDS, *featured, *first["newly_unlocked"]})
+        self.assertEqual(first["featured"], featured)
+        updated = ["guardiao_do_legado", "barista_mestre", "triplice_coroa"]
+        self.assertTrue(profile_service.ProfileService.save_settings(self.server, 2, {"featured": updated}))
+        again = self.read()
+        self.assertFalse(again["newly_unlocked"])
+        self.assertEqual(again["featured"], updated)
+        self.assertEqual(self.db.member_profiles.find_one({"_id": key})["earned"], saved)
+
     def test_earned_treasure_and_master_on_return_without_recounting_xp_or_purchases(self):
         self.user(1, essencia=5000)
         self.user(2, essencia=5000)
@@ -635,7 +657,7 @@ class ProfileEvidenceIntegrationTests(LocalMongoTestCase):
         self.assertCountEqual(final["winners"], ["2", "3"])
         self.assertEqual(set(final["confirmations"]), {"2", "3"})
         for uid in (2, 3):
-            goal = self.read(uid)["achievements"][-5]
+            goal = self.triumph(self.read(uid), "triplice_coroa")
             self.assertEqual((goal["current"], goal["secondary"]), (1, 1))
         self.assertFalse(register_manual_win(2, "Copa do Café 2026", "config", 99).added)
         with self.assertRaises(ValueError):
@@ -653,10 +675,10 @@ class ProfileEvidenceIntegrationTests(LocalMongoTestCase):
         self.assertEqual(self.db.evento_data.find_one(), event)
         first = self.db.member_profiles.find_one(key)["earned"]["campeao_de_eventos"]
         self.assertTrue(close_event(database.event_col, query, self.server))
-        self.assertFalse(self.read()["achievements"][-5]["unlocked"])
+        self.assertFalse(self.triumph(self.read(), "triplice_coroa")["unlocked"])
         self.assertTrue(register_manual_win(2, "Natal 2026", "config2", 42).added)
         current = self.read()
-        triple = current["achievements"][-5]
+        triple = self.triumph(current, "triplice_coroa")
         self.assertEqual((triple["current"], triple["secondary"]), (3, 2))
         self.assertIn("triplice_coroa", current["newly_unlocked"])
         self.assertNotIn("triplice_coroa", self.read()["newly_unlocked"])
@@ -670,7 +692,7 @@ class ProfileEvidenceIntegrationTests(LocalMongoTestCase):
         self.assertFalse(receipt.awarded)
         self.assertIn("campeao_de_eventos", self.read()["newly_unlocked"])
         self.assertNotIn("campeao_de_eventos", self.read()["newly_unlocked"])
-        self.assertEqual(self.read()["achievements"][-5]["current"], 1)
+        self.assertEqual(self.triumph(self.read(), "triplice_coroa")["current"], 1)
 
     def test_event_finals_stable_across_replay_and_overwrite(self):
         events = database.event_col
@@ -684,7 +706,7 @@ class ProfileEvidenceIntegrationTests(LocalMongoTestCase):
         self.assertEqual(self.db.profile_finals.count_documents({}), 3)
         self.assertEqual(self.db.profile_finals.count_documents({"winners": "8"}), 3)
         self.assertEqual(self.db.profile_finals.count_documents({"winners": "9"}), 0)
-        goal = self.read()["achievements"][-5]
+        goal = self.triumph(self.read(), "triplice_coroa")
         self.assertEqual((goal["current"], goal["secondary"]), (3, 2))
         self.assertTrue(goal["unlocked"])
         self.assertNotIn("triplice_coroa", self.read()["newly_unlocked"])
@@ -707,7 +729,7 @@ class ProfileEvidenceIntegrationTests(LocalMongoTestCase):
         self.db.contador.update_one({"_id": "2"}, build_update_pipeline("count", keys=keys))
         self.assertTrue(close_previous_month(guild, "2026-01"))
         self.assertEqual(self.db.profile_finals.count_documents({}), 1)
-        self.assertEqual(self.read()["achievements"][-4]["current"], 1)
+        self.assertEqual(self.triumph(self.read(), "coroa_do_cafe")["current"], 1)
         # Simulate first installation after this month's first reset.
         self.db.profile_finals.delete_many({})
         self.assertTrue(close_previous_month(guild, "2026-01"))
@@ -741,8 +763,8 @@ class ProfileEvidenceIntegrationTests(LocalMongoTestCase):
             })
         with patch.object(profile_service, "datetime") as clock:
             clock.now.return_value = instant
-            self.assertEqual(self.read()["achievements"][-3]["secondary"], 2)
+            self.assertEqual(self.triumph(self.read(), "casa_sempre_aberta")["secondary"], 2)
             self.db.guild_reward_receipts.delete_many({})
-            self.assertEqual(self.read()["achievements"][-3]["current"], 1)
+            self.assertEqual(self.triumph(self.read(), "casa_sempre_aberta")["current"], 1)
         self.assertEqual(sorted(self.db.member_profiles.find_one()["presence_import"]),
                          ["2026-12-03", "2026-12-14"])

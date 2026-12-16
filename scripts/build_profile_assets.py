@@ -345,6 +345,31 @@ def geometry(aid):
         shape(TEAL, (32, 32), (43, 37), (42, 52, 32, 58), (22, 52, 21, 37), width=2.5)
         paint(MINT, (32, 34), (32, 56), (23, 50, 22.5, 38))
         shape(GOLD, *star(32, 44, 7), width=1.8)
+    elif aid == "guardiao_do_legado":
+        # One hourglass, with the rose and mint enamel of the two Café editions.
+        shape("#593A66", (14, 11), (50, 11), (47, 26, 40, 32), (47, 38, 50, 53),
+              (14, 53), (17, 38, 24, 32), (17, 26, 14, 11))
+        shape(CREAM, (16, 12), (48, 12), (48, 24, 36, 32), (48, 40, 48, 52),
+              (16, 52), (16, 40, 28, 32), (16, 24, 16, 12), width=2.5)
+        paint(ROSE, (19, 17), (26, 13, 33, 17), (40, 20, 45, 17),
+              (43, 24, 32, 31), (21, 24, 19, 17))
+        paint(RED, (24, 23), (36, 24, 45, 17), (43, 24, 32, 31))
+        line((24, 18.5), (27, 21.5), color=GLINT, width=2.5)
+        paint(MINT, (18, 51), (20, 44, 26, 42), (32, 37), (38, 42),
+              (44, 44, 46, 51))
+        paint(TEAL, (21, 50), (33, 48, 38, 42), (44, 44, 46, 51))
+        line((25, 46), (30, 42.5), color=GLINT, width=2)
+        line((32, 31), (32, 34.5), color=RED, width=2.5)
+        for y, sign in ((6, 1), (58, -1)):
+            shape(GOLD, (15, y), (49, y), (53, y+4*sign), (50, y+7*sign),
+                  (14, y+7*sign), (11, y+4*sign))
+            paint(ORANGE, (30, y+5.5*sign), (46, y+1.5*sign), (49, y+2*sign),
+                  (51, y+4*sign), (49, y+5.5*sign))
+            line((17, y+3*sign), (25, y+3*sign), color=GLINT, width=2)
+        for x in (11, 53):
+            shape(GOLD, (x, 22), (x+3, 29), (x+7, 32), (x+3, 35), (x, 42),
+                  (x-3, 35), (x-7, 32), (x-3, 29), width=2.5)
+            paint(GLINT, (x, 26), (x+1, 31), (x+4, 32), (x, 33), (x-4, 32))
     elif aid == "barista_mestre":
         shape(GOLD, (21, 22), (15, 18, 17, 8), (25, 17), (30, 5),
               (35, 17), (44, 8), (44, 16, 39, 22), (30, 19, 21, 22), width=2.5)
@@ -416,16 +441,18 @@ def build_badge(aid):
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    for aid in (*IDS, *LEGACY_IDS, *SPECIAL_ART):
+    assets = (*IDS, *TRIUMPH_IDS, *LEGACY_IDS, *SPECIAL_ART)
+    for aid in assets:
         svg, image = build_badge(aid)
         (OUT / f"{aid}.svg").write_text(svg, encoding="utf-8", newline="\n")
         image.save(OUT / f"{aid}.png", optimize=True)
-    print(f"Built {len(IDS) + len(LEGACY_IDS) + len(SPECIAL_ART)} SVG/PNG badge pairs in {OUT}")
+    print(f"Built {len(assets)} SVG/PNG badge pairs in {OUT}")
 
 
 IDS = ("lenda_do_cafe", "cafeinado", "voz_do_cafe", "criador_da_hatsu", "maratonista",
        "primeiro_gole", "presenca_marcante", "alma_da_guilda", "campeao_de_eventos", "apoiador_do_cafe",
-       "triplice_coroa", "coroa_do_cafe", "casa_sempre_aberta", "tesouro_da_guilda", "barista_mestre")
+       "tesouro_da_guilda", "barista_mestre")
+TRIUMPH_IDS = ("triplice_coroa", "coroa_do_cafe", "casa_sempre_aberta", "guardiao_do_legado")
 LEGACY_IDS = ("legado_do_cafe_2025", "legado_do_cafe_2026")
 
 if __name__ == "__main__":
