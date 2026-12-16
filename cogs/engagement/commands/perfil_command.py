@@ -64,10 +64,13 @@ def collection_pages(profile):
     """Keep the extra sections together within Discord's ten-file limit."""
     regular = profile["achievements"]
     pages = [regular[i:i + 10] for i in range(0, len(regular), 10)] or [[]]
-    extras = tuple(profile.get(key, []) for key in ("triumphs", "special", "legacy"))
-    if len(pages[-1]) + sum(map(len, extras)) > 10:
-        pages.append([])
-    return [(group, [], [], []) for group in pages[:-1]] + [(pages[-1], *extras)]
+    groups = [[page, [], [], []] for page in pages]
+    for index, key in enumerate(("triumphs", "special", "legacy"), 1):
+        section = profile.get(key, [])
+        if sum(map(len, groups[-1])) + len(section) > 10:
+            groups.append([[], [], [], []])
+        groups[-1][index] = section
+    return [tuple(group) for group in groups]
 
 
 def collection_view(profile, artwork, page=0):

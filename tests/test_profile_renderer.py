@@ -8,6 +8,8 @@ from cogs.engagement.profile_renderer import (
     _fit, _number, _progress, _wrap, badge_png, format_hours, profile_description, render_profile,
 )
 from cogs.engagement.profile_special import SPECIAL_ART
+from cogs.engagement.profile_legacy import GUARDIAN_ART
+from scripts.build_profile_assets import GUARDIAN_ART as GUARDIAN_ASSETS
 from scripts.build_profile_assets import IDS, LEGACY_IDS, TRIUMPH_IDS, SPECIAL_ART as SPECIAL_ASSETS, build_badge
 from scripts.preview_profile import sample_profile
 
@@ -54,9 +56,10 @@ class ProfileRendererTests(unittest.TestCase):
     def test_generated_assets_match_packaged_icons_and_states_are_distinct(self):
         self.assertEqual(tuple(BADGE_SPECS), IDS)
         self.assertEqual(tuple(TRIUMPH_SPECS), TRIUMPH_IDS)
+        self.assertEqual(GUARDIAN_ART, GUARDIAN_ASSETS)
         self.assertEqual(tuple(LEGACY_NAMES), LEGACY_IDS)
         self.assertEqual(tuple(SPECIAL_ART), SPECIAL_ASSETS)
-        for aid in (*IDS, *TRIUMPH_IDS, *LEGACY_IDS, *SPECIAL_ASSETS):
+        for aid in (*IDS, *TRIUMPH_IDS, *GUARDIAN_ART[1:], *LEGACY_IDS, *SPECIAL_ASSETS):
             with self.subTest(aid=aid):
                 svg, png = build_badge(aid)
                 self.assertEqual(svg, (BADGE_DIR / f"{aid}.svg").read_text(encoding="utf-8"))
@@ -69,7 +72,7 @@ class ProfileRendererTests(unittest.TestCase):
 
     def test_featured_silhouettes_do_not_overlap_the_shared_gold_rim(self):
         frame = _brass_frame()
-        for aid in (*IDS, *TRIUMPH_IDS, *LEGACY_IDS, *SPECIAL_ASSETS):
+        for aid in (*IDS, *TRIUMPH_IDS, *GUARDIAN_ART[1:], *LEGACY_IDS, *SPECIAL_ASSETS):
             with self.subTest(aid=aid):
                 diff = ImageChops.difference(_badge_image(aid, "featured"), frame).convert("RGB")
                 self.assertIsNotNone(diff.getbbox())

@@ -19,11 +19,14 @@ from cogs.engagement.commands.perfil_command import THEMES, _collection_files, c
 from cogs.engagement.profile_renderer import BADGE_SPECS, TRIUMPH_SPECS, PALETTE, _badge_image, _font, render_profile
 from cogs.engagement.profile_rules import MAIN_GUILD_ID, build_profile
 from cogs.engagement.profile_beta import confirmed_stay
+from cogs.engagement.profile_legacy import GUARDIAN_ART, LEGACY
 from cogs.engagement.profile_special import BETA, BETA_LEVELS, IDEALIZADOR, LEVELS, BetaState, level_art
 
 
-def sample_profile(theme="cafe", case="partial", featured=3, legacy=False, ideas=0, beta_days=None):
-    now = datetime(2026, 12, 15, tzinfo=timezone.utc)
+def sample_profile(theme="cafe", case="partial", featured=3, legacy=False, ideas=0, beta_days=None, legacy_2027=False):
+    year = 2027 if legacy_2027 else 2026
+    legacy = legacy or legacy_2027
+    now = datetime(year, 12, 15, tzinfo=timezone.utc)
     beta = BetaState(False) if beta_days is None else confirmed_stay(now - timedelta(days=beta_days), now=now)
     empty, full = case == "empty", case == "full"
     facts = dict(
@@ -34,9 +37,9 @@ def sample_profile(theme="cafe", case="partial", featured=3, legacy=False, ideas
     )
     pins = ["criador_da_hatsu", "lenda_do_cafe", "cafeinado"]
     if legacy:
-        pins = ["legado_do_cafe_2025", "guardiao_do_legado", "legado_do_cafe_2026"]
+        pins = [LEGACY[year-1][0], "guardiao_do_legado", LEGACY[year][0]]
     pins = ([IDEALIZADOR] if ideas else []) + ([BETA] if beta and beta.eligible else []) + pins
-    month = "2026-01" if legacy else "2025-12"
+    month = f"{year}-01" if legacy else "2025-12"
     progress = case == "progress"
     finals, slots, days = [], [], []
     if full or progress:
@@ -48,10 +51,10 @@ def sample_profile(theme="cafe", case="partial", featured=3, legacy=False, ideas
                   for kind, edition in editions]
         slots = [dict(_id=i, guild_id="demo", type="slot_purchase", actor_id="42",
                       amount=1500, from_personal=1500, from_reserve=0) for i in range(2 if full else 1)]
-        days = [f"2026-{m:02}-0{d}" for m in range(1 if full else 11, 13) for d in (1, 2)]
+        days = [f"{year}-{m:02}-0{d}" for m in range(1 if full else 11, 13) for d in (1, 2)]
     return build_profile(
         facts, now=now, data_available=case != "offline", idea_count=ideas,
-        legacy_years={2025} if legacy else set(),
+        legacy_years=set(range(2025, year)) if legacy else set(),
         chat_doc={"count": 0 if empty else 63880},
         voice_doc={"time": 0 if empty else (1000 if full else 770.5)*3600},
         economy_doc={} if empty else {"eter": 862, "essencia": 85524},
@@ -137,6 +140,29 @@ def challenge_preview():
     return canvas
 
 
+def legacy_preview():
+    canvas = Image.new("RGB", (1120, 580), "#222327")
+    draw = ImageDraw.Draw(canvas)
+    draw.text((315, 44), "Legado do Café", font=_font(32, True), fill="#FFF9EF", anchor="mm")
+    draw.text((870, 44), "Guardião do Legado", font=_font(32, True), fill="#FFF9EF", anchor="mm")
+    draw.line((625, 22, 625, 307), fill="#52545E", width=2)
+    for j, (key, title) in enumerate(THEMES.items()):
+        y = 325 + 85*j
+        colors = PALETTE[key]
+        draw.rectangle((0, y, canvas.width, y+85), fill=colors["bg"])
+        draw.text((20, y+42), title, font=_font(19, True), anchor="lm", fill=colors["accent"])
+    assets = [(spec[0], str(year)) for year, spec in LEGACY.items()]
+    assets.extend((aid, f"Nível {level} · {level+1} edições") for level, aid in enumerate(GUARDIAN_ART, 1))
+    for x, (aid, label) in zip((115, 315, 515, 750, 990), assets, strict=True):
+        icon = _badge_image(aid, "unlocked").resize((176, 176), Image.Resampling.LANCZOS)
+        canvas.paste(icon, (x-88, 80), icon)
+        draw.text((x, 285), label, font=_font(21, True), fill="#FFF9EF", anchor="mm")
+        for j in range(len(THEMES)):
+            pin = _badge_image(aid, "featured").resize((60, 60), Image.Resampling.LANCZOS)
+            canvas.paste(pin, (int(x*.86)+108, 337+85*j), pin)
+    return canvas
+
+
 def special_preview():
     canvas = Image.new("RGB", (1510, 610), "#222327")
     draw = ImageDraw.Draw(canvas)
@@ -175,12 +201,17 @@ def main() -> int:
     parser.add_argument("--beta", "--beta-days", type=int, nargs="?", const=42, help="Full days in the test server")
     parser.add_argument("--featured", type=int, choices=range(4), default=3)
     parser.add_argument("--legacy", action="store_true", help="Simulate 2025 membership and dated 2026 activity")
+    parser.add_argument("--legacy-2027", action="store_true", help="Simulate all three editions in 2027")
+    parser.add_argument("--legacy-art", type=Path, help="Compare the editions and both Guardian levels")
     parser.add_argument("--collection", type=Path, help="Additional local PNG simulating the Discord message")
     args = parser.parse_args()
-    profile = sample_profile(args.theme, args.case, args.featured, args.legacy, args.ideas, args.beta)
+    profile = sample_profile(args.theme, args.case, args.featured, args.legacy, args.ideas, args.beta, args.legacy_2027)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_bytes(render_profile(profile))
     print(args.output)
+    if args.legacy_art:
+        args.legacy_art.parent.mkdir(parents=True, exist_ok=True)
+        legacy_preview().save(args.legacy_art)
     if args.special:
         args.special.parent.mkdir(parents=True, exist_ok=True)
         special_preview().save(args.special)

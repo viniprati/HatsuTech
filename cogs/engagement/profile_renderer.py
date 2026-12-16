@@ -11,7 +11,7 @@ import warnings
 
 from PIL import Image, ImageDraw, ImageFont, ImageOps, UnidentifiedImageError
 
-from .profile_legacy import LEGACY
+from .profile_legacy import GUARDIAN, GUARDIAN_ART, LEGACY
 from .profile_rules import ACHIEVEMENTS, TRIUMPHS
 from .profile_special import SPECIAL_ART
 
@@ -23,6 +23,7 @@ BADGE_SPECS = {aid: (name, kind, description) for aid, name, description, _, kin
 TRIUMPH_SPECS = {aid: (name, kind, description) for aid, name, description, _, kind in TRIUMPHS}
 LEGACY_NAMES = {aid: name for aid, name, _ in LEGACY.values()}
 PIN_NAMES = {**{aid: spec[0] for aid, spec in (BADGE_SPECS | TRIUMPH_SPECS).items()}, **LEGACY_NAMES, **SPECIAL_ART}
+PIN_NAMES.update({art: f"Guardião do Legado · Nível {i}" for i, art in enumerate(GUARDIAN_ART, 1)})
 PALETTE = {
     "cafe": dict(bg="#103331", panel="#204B46", rule="#47716B", muted="#BEE1D3", accent="#FFD18B"),
     "sakura": dict(bg="#402139", panel="#60344F", rule="#91617D", muted="#F1D0E1", accent="#FFB4CD"),
@@ -164,7 +165,7 @@ def _badge_image(aid, state):
         side = {
             "lenda_do_cafe": 170, "maratonista": 172, "primeiro_gole": 172,
             "presenca_marcante": 176, "criador_da_hatsu": 186, "campeao_de_eventos": 184,
-            "triplice_coroa": 184, "casa_sempre_aberta": 162, "guardiao_do_legado": 172,
+            "triplice_coroa": 184, "casa_sempre_aberta": 162, **dict.fromkeys(GUARDIAN_ART, 172),
             "tesouro_da_guilda": 172, "barista_mestre": 172,
             **{key: 172 if key.startswith("beta_tester") else 180 for key in SPECIAL_ART},
         }.get(aid, 178 if aid in LEGACY_NAMES else 196)
@@ -231,14 +232,16 @@ def _stats(profile):
 def _awards(profile):
     unlocked = {a["id"] for a in profile.get("achievements", []) if isinstance(a, dict)
                 and a.get("id") in BADGE_SPECS and a.get("unlocked")}
-    triumphs = {a["id"] for a in profile.get("triumphs", []) if isinstance(a, dict)
+    triumphs = {a["id"]: a["art"] if a.get("id") == GUARDIAN and a.get("art") in GUARDIAN_ART else a["id"]
+                for a in profile.get("triumphs", []) if isinstance(a, dict)
                 and a.get("id") in TRIUMPH_SPECS and a.get("unlocked")}
     legacy = {a["id"] for a in profile.get("legacy", []) if isinstance(a, dict)
               and a.get("id") in LEGACY_NAMES and a.get("unlocked")}
     special = {b["id"]: b["art"] for b in profile.get("special", [])
                if b.get("unlocked") and b.get("art") in SPECIAL_ART}
-    eligible = unlocked | triumphs | legacy | special.keys()
-    featured = list(dict.fromkeys(special.get(aid, aid) for aid in profile.get("featured", []) if aid in eligible))[:3]
+    variants = triumphs | special
+    eligible = unlocked | legacy | variants.keys()
+    featured = list(dict.fromkeys(variants.get(aid, aid) for aid in profile.get("featured", []) if aid in eligible))[:3]
     return len(unlocked), featured
 
 

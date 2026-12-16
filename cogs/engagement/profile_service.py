@@ -15,7 +15,7 @@ from utils import BOT_OWNER_ID, get_data_guild_id
 from .profile_finals import EVENT_MODES, winners
 from .profile_ideas import CONFIRMED
 from .profile_legacy import (
-    LEGACY, SAO_PAULO, START, VIP_DATES, activity_receipts, listed_years, receipt_query, vip_days,
+    ACTIVITY_YEARS, LEGACY, SAO_PAULO, VIP_DATES, activity_receipts, listed_years, receipt_query, vip_days,
 )
 from .profile_rules import _doc_belongs, _earned, _finite, _user_matches, build_profile, has_legacy_activity
 
@@ -46,20 +46,24 @@ def _previous_presence(gid, uid, chat, now):
 
 def _legacy_years(gid, uid, stored, chat, voice, now):
     years = listed_years(uid)
-    if (now < START or 2026 in years or _earned(stored, LEGACY[2026][0])
-            or has_legacy_activity(stored, chat, voice, gid, uid, now.astimezone(SAO_PAULO).date())):
-        return years
-    # Both lookups use the _id index and read only evidence of activity.
-    receipt = guild_reward_receipts_col.find_one(receipt_query(gid, now, uid), {"_id": 1})
-    if receipt:
-        years.add(2026)
-        return years
-    owners = vip_col.find({
-        "_id": {"$in": [uid, f"{gid}:{uid}"]}, "guild_id": {"$in": [gid, int(gid)]},
-        "user_id": {"$in": [uid, int(uid), None]},
-    }, VIP_DATES)
-    if any(day for owner in owners for day in vip_days(owner, now)):
-        years.add(2026)
+    today = now.astimezone(SAO_PAULO).date()
+    owners = None
+    for year in ACTIVITY_YEARS:
+        if year > today.year or year in years or _earned(stored, LEGACY[year][0]):
+            continue
+        if has_legacy_activity(stored, chat, voice, gid, uid, today, year):
+            years.add(year)
+            continue
+        if guild_reward_receipts_col.find_one(receipt_query(gid, now, year, uid), {"_id": 1}):
+            years.add(year)
+            continue
+        if owners is None:
+            owners = list(vip_col.find({
+                "_id": {"$in": [uid, f"{gid}:{uid}"]}, "guild_id": {"$in": [gid, int(gid)]},
+                "user_id": {"$in": [uid, int(uid), None]},
+            }, VIP_DATES))
+        if any(day for owner in owners for day in vip_days(owner, now, year)):
+            years.add(year)
     return years
 
 
@@ -235,9 +239,10 @@ class ProfileService:
                     "$$days", {"$setUnion": ["$$days", [day]]},
                 ]},
             }}
-            if member.guild.id == MAIN_GUILD_ID and local_day.year == 2026:
+            if member.guild.id == MAIN_GUILD_ID and local_day.year in ACTIVITY_YEARS:
                 # Retain proof beyond the seven-day cap. Only /perfil grants the pin.
-                fields["activity_2026"] = {"$ifNull": ["$activity_2026", day]}
+                marker = f"activity_{local_day.year}"
+                fields[marker] = {"$ifNull": [f"${marker}", day]}
             result = await asyncio.to_thread(
                 profiles_col.update_one, {"_id": key}, [{"$set": fields}], upsert=True,
             )

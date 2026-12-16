@@ -180,6 +180,31 @@ class ProfileCommandTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(group.count("Bloqueada"), 3)
             self.assertNotIn("Tesouro da Guilda", group)
 
+    async def test_three_legacy_editions_fit_private_messages_and_level_two_has_one_choice(self):
+        panel = self.panel(case="full", legacy_2027=True, ideas=10, beta_days=180)
+        panel.profile["featured"] = ["guardiao_do_legado"]
+        await panel.achievements.callback(self.it)
+        self.it.response.defer.assert_awaited_once_with(ephemeral=True, thinking=True)
+        replies = [c.kwargs for c in self.it.followup.send.await_args_list]
+        self.assertEqual([len(r["files"]) for r in replies], [8, 3])
+        for reply in replies:
+            self.assertTrue(reply["ephemeral"])
+            self.assertLessEqual(reply["view"].total_children_count, 40)
+            self.assertLessEqual(reply["view"].content_length(), 4000)
+        files = {f.filename: f.fp.getvalue() for r in replies for f in r["files"]}
+        self.assertEqual(files["guardiao_do_legado.png"], profile_renderer.badge_png("guardiao_do_legado_2", "featured"))
+        self.assertIn("legado_do_cafe_2027.png", files)
+        text = "\n".join(c.content for r in replies for c in r["view"].walk_children()
+                         if isinstance(c, discord.ui.TextDisplay))
+        self.assertIn("Guardião do Legado · Nível 2", text)
+        self.assertIn("3 edições · Coleção completa", text)
+        self.assertIn("4 de 4 desbloqueadas", text)
+        modal = command.FeaturedModal(panel)
+        self.assertEqual((len(modal.names), modal.select.max_values), (21, 3))
+        self.assertEqual([o.value for o in modal.select.options if o.default], ["guardiao_do_legado"])
+        self.assertIn("Nível 2", modal.names["guardiao_do_legado"])
+        self.assertNotIn("guardiao_do_legado_2", modal.names)
+
     async def test_collection_totals_groups_and_mobile_text(self):
         for case, count in (("empty", 0), ("partial", 6), ("full", 12), ("offline", 2)):
             with self.subTest(case=case):

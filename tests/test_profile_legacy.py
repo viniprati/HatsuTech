@@ -18,7 +18,8 @@ from scripts.preview_profile import sample_profile
 GID = str(service.MAIN_GUILD_ID)
 FACTS = {"guild_id": GID, "data_guild_id": GID, "main_guild_id": GID, "user_id": "42"}
 NOW = datetime(2026, 12, 15, 12, tzinfo=timezone.utc)
-Y25, Y26 = (entry[0] for entry in legacy.LEGACY.values())
+START, END = legacy.year_bounds(2026)
+Y25, Y26, Y27 = (entry[0] for entry in legacy.LEGACY.values())
 GUARDIAN = "guardiao_do_legado"
 
 
@@ -62,6 +63,44 @@ class LegacyRulesTests(unittest.TestCase):
         self.assertEqual(other["featured"], [])
         self.assertNotIn(GUARDIAN, [b["id"] for b in other["triumphs"]])
 
+    def test_any_two_editions_start_at_level_one_and_the_third_keeps_the_selection(self):
+        for pair in ((2025, 2026), (2026, 2027), (2025, 2027)):
+            with self.subTest(pair=pair):
+                stored = {"featured": [GUARDIAN]}
+                first = build_profile(FACTS, now=END, profile_doc=stored, legacy_years=pair)
+                pin = next(b for b in first["triumphs"] if b["id"] == GUARDIAN)
+                self.assertEqual((pin["level"], pin["art"]), (1, GUARDIAN))
+                self.assertIn("Falta 1 para o nível 2", pin["detail"])
+                stored["earned"] = dict.fromkeys(first["newly_unlocked"], END)
+                second = build_profile(FACTS, now=END, profile_doc=stored, legacy_years=[2025, 2026, 2027, 2027])
+                pin = next(b for b in second["triumphs"] if b["id"] == GUARDIAN)
+                self.assertEqual((pin["level"], pin["art"]), (2, "guardiao_do_legado_2"))
+                self.assertEqual(second["featured"], [GUARDIAN])
+                self.assertEqual(len(second["newly_unlocked"]), 1)
+                self.assertNotIn(GUARDIAN, second["newly_unlocked"])
+                self.assertEqual(first["achievements"], second["achievements"])
+                self.assertIn("Guardião do Legado · Nível 2", profile_description(second))
+                self.assertNotEqual(render_profile(first), render_profile(second))
+
+    def test_next_edition_obeys_local_midnight_and_uses_only_its_own_activity(self):
+        before = END - timedelta(microseconds=1)
+        proof = {"activity_2027": "2027-01-01", "active_days": ["2025-01-01"] * 7}
+        self.assertEqual(editions(now=before, profile_doc=proof, legacy_years=[2027]), [])
+        self.assertEqual(editions(now=END, profile_doc=proof), [Y27])
+        self.assertEqual(editions(now=END), [])
+        self.assertEqual(editions(now=END, profile_doc={"activity_2026": "2026-12-31"}), [Y26])
+        self.assertEqual(editions(now=END, profile_doc=proof, data_available=False), [])
+        for period, key in (("daily", "2027-01-01"), ("weekly", "2027-00"), ("monthly", "2027-01")):
+            doc = {f"stats_{period}": {"key": key, "value": 1}}
+            self.assertEqual(editions(now=before, chat_doc=doc), [])
+            self.assertEqual(editions(now=END, chat_doc=doc), [Y27])
+            self.assertEqual(editions(now=END, voice_doc=doc), [])
+            self.assertEqual(editions(now=END, voice_doc=dict(doc, guild_id=GID)), [Y27])
+        self.assertEqual(editions(now=END, chat_doc={"stats_daily": {"key": "2027-01-02", "value": 1}}), [])
+        self.assertEqual(editions(now=END, profile_doc={"earned": {Y25: NOW, Y26: NOW}}), [Y25, Y26])
+        self.assertEqual(legacy.receipt_query(GID, END, 2027)["created_at"],
+                         {"$gte": END, "$lt": datetime(2028, 1, 1, 3, tzinfo=timezone.utc), "$lte": END})
+
     def test_valid_activity_keys_and_only_scoped_voice(self):
         for kind, key in (("daily", "2026-12-15"), ("weekly", "2026-00"), ("monthly", "2026-01")):
             doc = {"_id": "42", f"stats_{kind}": {"key": key, "value": 1}}
@@ -85,27 +124,27 @@ class LegacyRulesTests(unittest.TestCase):
         self.assertEqual(editions(profile_doc={"active_days": ["2025-12-31", "2026-12-16", "2027-01-01"]}), [])
 
     def test_both_local_midnights_and_saturated_presence(self):
-        self.assertEqual(legacy.START, datetime(2026, 1, 1, 3, tzinfo=timezone.utc))
-        self.assertEqual(legacy.END, datetime(2027, 1, 1, 3, tzinfo=timezone.utc))
+        self.assertEqual(START, datetime(2026, 1, 1, 3, tzinfo=timezone.utc))
+        self.assertEqual(END, datetime(2027, 1, 1, 3, tzinfo=timezone.utc))
         doc = {"active_days": ["2026-01-01"]}
-        self.assertEqual(editions(now=legacy.START - timedelta(seconds=1), profile_doc=doc), [])
-        self.assertEqual(editions(now=legacy.START, profile_doc=doc), [Y26])
+        self.assertEqual(editions(now=START - timedelta(seconds=1), profile_doc=doc), [])
+        self.assertEqual(editions(now=START, profile_doc=doc), [Y26])
         saturated = {"active_days": [f"2025-11-0{i}" for i in range(1, 8)], "activity_2026": "2026-12-31"}
-        self.assertEqual(editions(now=legacy.END, profile_doc=saturated), [Y26])
-        self.assertEqual(editions(now=legacy.END, profile_doc={"activity_2026": "2027-01-01"}), [])
+        self.assertEqual(editions(now=END, profile_doc=saturated), [Y26])
+        self.assertEqual(editions(now=END, profile_doc={"activity_2026": "2027-01-01"}), [])
 
     def test_vip_initialization_and_future_timestamps_are_excluded(self):
-        first = legacy.START - timedelta(days=1)
-        for when, eligible in ((first, False), (legacy.START, True), (legacy.END - timedelta(seconds=1), True),
-                               (legacy.END, False), (legacy.END + timedelta(days=1), False)):
+        first = START - timedelta(days=1)
+        for when, eligible in ((first, False), (START, True), (END - timedelta(seconds=1), True),
+                               (END, False), (END + timedelta(days=1), False)):
             vip = {"inactivity_observed_at": first, "last_activity_at": when.replace(tzinfo=None)}
-            self.assertEqual(bool(list(legacy.vip_days(vip, legacy.END))), eligible)
-        self.assertFalse(list(legacy.vip_days({"inactivity_observed_at": NOW, "last_activity_at": NOW}, NOW)))
+            self.assertEqual(bool(list(legacy.vip_days(vip, END, 2026))), eligible)
+        self.assertFalse(list(legacy.vip_days({"inactivity_observed_at": NOW, "last_activity_at": NOW}, NOW, 2026)))
 
     def test_receipts_require_the_real_voice_guild_and_correct_member(self):
         for uid in ("42", None):
-            query = legacy.receipt_query(GID, NOW, uid)
-            self.assertEqual(query["created_at"], {"$gte": legacy.START, "$lt": legacy.END, "$lte": NOW})
+            query = legacy.receipt_query(GID, NOW, 2026, uid)
+            self.assertEqual(query["created_at"], {"$gte": START, "$lt": END, "$lte": NOW})
             patterns = [item["_id"]["$regex"] for item in query["$or"]]
             for suffix, eligible in (("message:message:123", True), (f"voice:voice:{GID}:42:123.25", True),
                                      ("voice:voice:123:42:100", False), (f"voice:voice:{GID}:77:123", False)):
@@ -172,7 +211,7 @@ class LegacyServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(read(FACTS, "receipt")["newly_unlocked"], [Y26])
         service.vip_col.find.assert_not_called()
         service.guild_reward_receipts_col.find_one.return_value = None
-        service.vip_col.find.return_value = [{"highlight_inactivity_observed_at": legacy.START,
+        service.vip_col.find.return_value = [{"highlight_inactivity_observed_at": START,
                                               "highlight_last_activity_at": NOW}]
         self.assertEqual(read(FACTS, "vip")["newly_unlocked"], [Y26])
         service.profiles_col.find_one.return_value = {"earned": {Y26: NOW}}
@@ -180,11 +219,24 @@ class LegacyServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(service.guild_reward_receipts_col.find_one.call_count, 2)
         service.vip_col.find.assert_called_once()
 
+    def test_supplement_and_vip_evidence_in_2027_do_not_grant_another_year(self):
+        service.datetime.now.return_value = END
+        service.vip_col.find.return_value = [{"inactivity_observed_at": NOW, "last_activity_at": END}]
+        read = service.ProfileService.read_profile
+        self.assertEqual(read(FACTS, "vip-2027")["newly_unlocked"], [Y27])
+        service.vip_col.find.assert_called_once()
+        service.vip_col.find.return_value = []
+        (self.private / "legado-2027.txt").write_text("42\n42\n", encoding="utf8")
+        self.assertEqual(read(FACTS, "listed")["newly_unlocked"], [Y27])
+        service.datetime.now.return_value = END - timedelta(seconds=1)
+        self.assertEqual(read(FACTS, "early")["newly_unlocked"], [])
+
     async def test_activity_marker_follows_local_year_and_never_grants_on_its_own(self):
-        for gid, instant, expected in ((GID, legacy.START - timedelta(seconds=1), False),
-                                       (GID, legacy.START, True), (GID, legacy.END, False), ("123", NOW, False)):
+        for gid, instant, expected in ((GID, START - timedelta(seconds=1), False),
+                                       (GID, START, True), (GID, END, False), ("123", NOW, False)):
             member = SimpleNamespace(id=42, guild=SimpleNamespace(id=int(gid)))
             await service.ProfileService().record_activity(member, instant)
             fields = service.profiles_col.update_one.call_args.args[1][0]["$set"]
             self.assertEqual("activity_2026" in fields, expected)
+            self.assertEqual("activity_2027" in fields, instant == END and gid == GID)
             self.assertNotIn("earned", fields)

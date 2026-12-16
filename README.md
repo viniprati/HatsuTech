@@ -32,7 +32,9 @@ Set `tema` (Café, Sakura or Meia-noite) and `sobre` (up to 100 characters) in t
 same command. The private collection includes 12 regular badges, four triumphant
 achievements, two special recognitions and earned Legacy editions. Barista Mestre
 requires the ten regular participation badges. Two distinct Legacy editions unlock
-Guardião do Legado in Animes Café. Feature up to three unlocked badges from any
+Guardião do Legado in Animes Café. A third edition upgrades it in place. The
+2027 edition requires activity in 2027 in the São Paulo time zone.
+Feature up to three unlocked badges from any
 category on future cards. Settings belong to the requesting member and server.
 
 Only accounts listed in `ADMIN_AUDIT_DM_USER_IDS` can credit an approved

@@ -116,7 +116,7 @@ def geometry(aid):
         # Commemorative cup and a broad ivory date plaque. The digits are
         # paths too, so SVG and PNG need no font lookup at thumbnail size.
         year = aid[-4:]
-        enamel, shade = (ROSE, RED) if year == "2025" else (MINT, TEAL)
+        enamel, shade = {"2025": (ROSE, RED), "2026": (MINT, TEAL), "2027": (VIOLET, "#6952CD")}[year]
         shape(GOLD, (17, 42), (47, 42), (46, 54), (32, 59), (18, 54))
         paint(ORANGE, (32, 44), (45, 44), (44.5, 53), (32, 57))
         paint(CREAM, (28, 51), (36, 51), (32, 54.5))
@@ -142,9 +142,11 @@ def geometry(aid):
             elif digit == "5":
                 line((x+7, 33), (x+1, 33), (x, 38), (x+8, 36, x+7, 41),
                      (x+6, 46, x, 43))
-            else:
+            elif digit == "6":
                 line((x+6, 33), (x, 32, x, 40), (x, 44, x+3.5, 44), (x+7, 44, x+7, 41),
                      (x+7, 36, x, 39))
+            elif digit == "7":
+                line((x, 33), (x+7, 33), (x+2, 44))
     elif aid == "lenda_do_cafe":  # First anniversary cake
         shape(GOLD, *star(32, 14, 9))
         paint(ORANGE, (32, 14), (38, 13), (35, 15), (36, 19), (32, 17))
@@ -345,7 +347,7 @@ def geometry(aid):
         shape(TEAL, (32, 32), (43, 37), (42, 52, 32, 58), (22, 52, 21, 37), width=2.5)
         paint(MINT, (32, 34), (32, 56), (23, 50, 22.5, 38))
         shape(GOLD, *star(32, 44, 7), width=1.8)
-    elif aid == "guardiao_do_legado":
+    elif aid in GUARDIAN_ART:
         # One hourglass, with the rose and mint enamel of the two Café editions.
         shape("#593A66", (14, 11), (50, 11), (47, 26, 40, 32), (47, 38, 50, 53),
               (14, 53), (17, 38, 24, 32), (17, 26, 14, 11))
@@ -366,10 +368,24 @@ def geometry(aid):
             paint(ORANGE, (30, y+5.5*sign), (46, y+1.5*sign), (49, y+2*sign),
                   (51, y+4*sign), (49, y+5.5*sign))
             line((17, y+3*sign), (25, y+3*sign), color=GLINT, width=2)
-        for x in (11, 53):
-            shape(GOLD, (x, 22), (x+3, 29), (x+7, 32), (x+3, 35), (x, 42),
-                  (x-3, 35), (x-7, 32), (x-3, 29), width=2.5)
-            paint(GLINT, (x, 26), (x+1, 31), (x+4, 32), (x, 33), (x-4, 32))
+        if aid == "guardiao_do_legado":
+            for x in (11, 53):
+                shape(GOLD, (x, 22), (x+3, 29), (x+7, 32), (x+3, 35), (x, 42),
+                      (x-3, 35), (x-7, 32), (x-3, 29), width=2.5)
+                paint(GLINT, (x, 26), (x+1, 31), (x+4, 32), (x, 33), (x-4, 32))
+        else:
+            # Gilded wings and a violet jewel echo the third cup.
+            for s in (-1, 1):
+                x = 32 + 28*s
+                shape(GOLD, (32, 32), (x-11*s, 25), (x, 17), (x, 26, x-5*s, 31),
+                      (x-1*s, 30), (x-3*s, 39, x-9*s, 40), (x-6*s, 43),
+                      (x-14*s, 44, 32, 32), width=2.5)
+                paint(GLINT, (x-2*s, 22), (x-5*s, 30), (x-15*s, 32))
+                paint(ORANGE, (x-5*s, 34), (x-12*s, 40), (x-18*s, 35))
+            shape(GOLD, (32, 21), (43, 32), (32, 43), (21, 32), width=2.5)
+            shape(VIOLET, (32, 25), (39, 32), (32, 39), (25, 32), width=1.6)
+            paint("#6444CB", (26, 32), (38, 32), (32, 38))
+            paint(GLINT, (32, 26), (32, 32), (26, 32))
     elif aid == "barista_mestre":
         shape(GOLD, (21, 22), (15, 18, 17, 8), (25, 17), (30, 5),
               (35, 17), (44, 8), (44, 16, 39, 22), (30, 19, 21, 22), width=2.5)
@@ -441,7 +457,7 @@ def build_badge(aid):
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    assets = (*IDS, *TRIUMPH_IDS, *LEGACY_IDS, *SPECIAL_ART)
+    assets = (*IDS, *TRIUMPH_IDS, *GUARDIAN_ART[1:], *LEGACY_IDS, *SPECIAL_ART)
     for aid in assets:
         svg, image = build_badge(aid)
         (OUT / f"{aid}.svg").write_text(svg, encoding="utf-8", newline="\n")
@@ -453,7 +469,8 @@ IDS = ("lenda_do_cafe", "cafeinado", "voz_do_cafe", "criador_da_hatsu", "maraton
        "primeiro_gole", "presenca_marcante", "alma_da_guilda", "campeao_de_eventos", "apoiador_do_cafe",
        "tesouro_da_guilda", "barista_mestre")
 TRIUMPH_IDS = ("triplice_coroa", "coroa_do_cafe", "casa_sempre_aberta", "guardiao_do_legado")
-LEGACY_IDS = ("legado_do_cafe_2025", "legado_do_cafe_2026")
+GUARDIAN_ART = ("guardiao_do_legado", "guardiao_do_legado_2")
+LEGACY_IDS = ("legado_do_cafe_2025", "legado_do_cafe_2026", "legado_do_cafe_2027")
 
 if __name__ == "__main__":
     main()

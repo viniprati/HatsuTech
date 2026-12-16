@@ -13,10 +13,11 @@ continuam privadas mesmo quando o membro compartilha o cartão.
   aparecem abaixo do nome, ao lado do avatar. A bio ocupa a largura do cartão
   e a data de ingresso aparece no rodapé.
 - Em `sobre`, escreva até 100 caracteres. Um espaço limpa a descrição salva.
-- **Ver conquistas** abre duas mensagens privadas no mesmo clique. A primeira
+- **Ver conquistas** abre a coleção em um clique, sempre em mensagens privadas. A primeira
   traz o total regular e as dez insígnias originais. A segunda reúne Tesouro
   da Guilda, Barista Mestre, as triunfantes, os reconhecimentos especiais e as edições Legado
-  obtidas. Em cada grupo regular, as metas pendentes aparecem primeiro.
+  obtidas. Com três edições, a seção Legado passa inteira para uma terceira
+  mensagem por causa do limite de dez anexos. Em cada grupo regular, as metas pendentes aparecem primeiro.
   Depois vêm as desbloqueadas, começando
   pelos destaques, e as que estão sem dados. A lista mostra os requisitos e o
   estado em texto, inclusive quando não é possível anexar as miniaturas.
@@ -115,13 +116,16 @@ salvos. Nenhuma migração é necessária.
 | Tríplice Coroa | 3 edições vencidas, com vitórias em ao menos 2 modalidades. Empates na maior pontuação positiva contam. |
 | Coroa do Café | Top 3 no fechamento de 3 meses distintos do chat. Os meses podem ser alternados. |
 | Casa Sempre Aberta | Ao menos 2 dias de lobby ou voz em cada um de 12 meses consecutivos. |
-| Guardião do Legado | 2 edições distintas do Legado do Café, hoje 2025 e 2026. |
+| Guardião do Legado | Nível 1 com 2 edições distintas do Legado do Café. Nível 2 com 3. |
 
-**Guardião do Legado** (`guardiao_do_legado`) usa as edições confirmadas no
-servidor principal. Quem já tem as duas recebe a ampulheta ao abrir `/perfil`.
-Quem ganhar a segunda durante a consulta recebe ambas na mesma gravação.
-Várias provas de um mesmo ano contam uma vez. A ampulheta usa as cores de
-2025 e 2026 e pode ser destacada sem ocupar os espaços das duas xícaras.
+**Guardião do Legado** (`guardiao_do_legado`) evolui pelo número de edições
+confirmadas no Animes Café. Quaisquer dois anos liberam a ampulheta dourada,
+inclusive 2026 e 2027. No terceiro ano, ela ganha asas e uma joia violeta.
+Os anos podem ser alternados. Várias provas de um ano contam uma vez.
+Ao abrir `/perfil`, a pessoa já recebe o nível correspondente às edições
+salvas e às recém-obtidas. O nível é calculado a partir dessas edições, sem
+alterar a data da primeira concessão. O ID de destaque permanece igual.
+As xícaras continuam disponíveis individualmente, e a ampulheta ocupa só uma vaga.
 
 ## Fontes e cobertura dos desafios
 
@@ -279,14 +283,14 @@ a presença do bot e a disponibilidade do Discord.
 ## Legado do Café
 
 As edições são independentes e exclusivas do servidor principal. Uma conta pode
-obter ambas. O total **X de 12** considera só as conquistas regulares, inclusive
-no texto alternativo. As edições usam os IDs `legado_do_cafe_2025` e
-`legado_do_cafe_2026`.
+obter as três. O total **X de 12** considera só as conquistas regulares, inclusive
+no texto alternativo. As edições usam os IDs `legado_do_cafe_2025`,
+`legado_do_cafe_2026` e `legado_do_cafe_2027`.
 
 ### Onde colar os IDs
 
 Na raiz que contém `main.py`, crie a pasta `private` e os arquivos abaixo se
-estiverem ausentes. Ambos começam vazios e são ignorados pelo Git. Use o arquivo
+estiverem ausentes. Os arquivos começam vazios e são ignorados pelo Git. Use o arquivo
 da instalação em que o bot roda. Salve em UTF-8, com **um ID numérico de usuário
 do Discord por linha**, sem aspas, vírgulas, menções ou nomes.
 
@@ -294,6 +298,7 @@ do Discord por linha**, sem aspas, vírgulas, menções ou nomes.
 | --- | --- |
 | `private/legado-2025.txt` | Todas as contas que usaram a HatsuTech em 2025. Esta é a única fonte para novas concessões dessa edição. |
 | `private/legado-2026.txt` | Contas com atividade confirmada em 2026 que o histórico disponível não alcança. |
+| `private/legado-2027.txt` | Complemento opcional para atividade confirmada em 2027. Mesmo na lista, a conta só pode receber a edição a partir de 01/01/2027. |
 
 O bot relê os arquivos no próximo `/perfil` de cada membro. Não precisa reiniciar
 nem sincronizar comandos. Arquivo ausente equivale a lista vazia. Linhas inválidas
@@ -301,16 +306,16 @@ não correspondem a IDs e duplicatas não acumulam insígnias. Remover uma linha
 não revoga uma edição já salva. Não publique essas listas nem as envie ao Discord.
 Como o Git as ignora, mantenha uma cópia privada se substituir os arquivos da instalação.
 
-### Evidências de 2026 e lacunas
+### Evidências de 2026 e 2027 e lacunas de cobertura
 
-O calendário é o de `America/Sao_Paulo`. O intervalo inclui 01/01/2026 às
-00h locais e termina antes de 01/01/2027 às 00h locais. Em UTC, os dois
-limites são às 03h. Datas futuras ficam de fora. O simples uso de `/perfil`
-não é uma fonte de presença.
+O bot avalia cada ano separadamente em `America/Sao_Paulo`. A meia-noite de
+01/01/2027 (03h UTC) encerra 2026 e inicia 2027, que termina imediatamente
+antes da meia-noite local de 01/01/2028. Datas futuras ficam de fora.
+A virada do ano e a consulta ao `/perfil` por si só não comprovam atividade.
 
 | Fonte | Períodos que ainda podem ser comprovados |
 | --- | --- |
-| `member_profiles` | Até sete dias locais de lobby e voz em `active_days`, desde a implantação da presença. A partir desta versão, `activity_2026` guarda uma data de atividade de 2026 mesmo com sete vagas preenchidas. |
+| `member_profiles` | Até sete dias locais de lobby e voz em `active_days`. Os campos `activity_2026` e `activity_2027` preservam uma data por ano mesmo com as sete vagas preenchidas. |
 | `contador` | Último dia, semana e mês de chat com valor positivo ainda retidos por conta, no canal exclusivo do Café. |
 | `voice_data` | Mesmas janelas, se o registro identifica o servidor principal. A voz global sem servidor pode misturar chamadas do servidor de testes. |
 | `guild_reward_receipts` | Recibos de mensagem do lobby e de voz com servidor real confirmado, por cerca de sete dias, conforme o índice de expiração. |
@@ -322,7 +327,8 @@ Data de ingresso, saldo, total acumulado, alterações administrativas e data de
 desbloqueio de outra insígnia não comprovam participação no ano.
 
 Para verificar os períodos efetivamente presentes na base, execute
-`python scripts/audit_profile_legacy.py` com `MONGO_URI` de leitura. O relatório
+`python scripts/audit_profile_legacy.py --year 2027` com `MONGO_URI` de leitura.
+Sem `--year`, o relatório continua consultando 2026. O relatório
 mostra apenas dias, semanas e meses com evidência, separados por fonte. A
 consulta administrativa usa um cliente isolado de leitura para evitar a
 inicialização de índices do bot. Não lê as listas, não imprime IDs e não concede
@@ -334,7 +340,7 @@ Consulte registros externos para complementar os períodos perdidos.
 
 Os dados ficam em `member_profiles`, com `_id` `guild_id:user_id`, IDs string,
 preferências, as datas de presença descritas acima e um mapa de primeiras
-concessões para as regulares, as triunfantes, as duas edições Legado e Idealizador da Hatsu.
+concessões para as regulares, as triunfantes, as edições Legado e Idealizador da Hatsu.
 O índice composto por `guild_id`/`user_id` é criado pela inicialização existente.
 Conteúdo de mensagens e avatares não são armazenados por esta feature.
 
@@ -365,7 +371,7 @@ de gravação nunca são apresentadas como personalização salva.
 
 ## Arte e operação
 
-Os 26 pares de SVGs e PNGs transparentes estão em `assets/profile/badges/`.
+Os 28 pares de SVGs e PNGs transparentes estão em `assets/profile/badges/`.
 `python scripts/build_profile_assets.py` reconstrói ambos a partir das mesmas
 geometrias com Pillow. Montserrat e sua licença OFL estão em `assets/profile/fonts/`.
 As cenas em `assets/profile/themes/` e o avatar padrão `assets/profile/guest.jpg`
@@ -379,7 +385,13 @@ um seletor opcional para rever a escolha antes de enviar.
 `python scripts/preview_profile.py --theme sakura` gera uma prévia fictícia em
 `scripts/output/profile_preview.png`. Escolha `--theme cafe|sakura|midnight`,
 `--case empty|partial|progress|full|offline` e `--featured 0|1|2|3`. Adicione `--legacy`
-ao caso padrão para destacar as duas edições e o Guardião sem ler listas privadas.
+ao caso padrão para destacar as edições de 2025 e 2026 e o Guardião sem ler listas privadas.
+Para simular as três edições e comparar os níveis nos três temas, execute
+
+```bash
+python scripts/preview_profile.py --legacy-2027 --case progress --legacy-art scripts/output/legado.png --triumphs scripts/output/triunfantes-2027.png
+```
+
 Use `--triumphs scripts/output/triunfantes.png` para exibir só a seção das triunfantes.
 Para gerar também
 uma simulação da coleção em largura de celular, execute
@@ -388,7 +400,7 @@ uma simulação da coleção em largura de celular, execute
 python scripts/preview_profile.py --theme midnight --case progress --featured 2 --output scripts/output/midnight.png --collection scripts/output/conquistas.png --challenges scripts/output/insignias.png
 ```
 
-Para simular quatro ideias, 81 dias no beta e as duas edições Legado,
+Para simular quatro ideias, 81 dias no beta e as edições de 2025 e 2026,
 gerar a seção de progresso e comparar os quatro níveis nos três temas, execute
 
 ```bash

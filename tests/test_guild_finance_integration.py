@@ -586,6 +586,37 @@ class ProfileEvidenceIntegrationTests(LocalMongoTestCase):
         with patch.object(profile_service, "listed_years", return_value=set()):
             asyncio.run(simulate())
 
+    def test_legacy_rollover_upgrades_one_featured_guardian_without_rewriting_the_award(self):
+        member = SimpleNamespace(id=2, guild=SimpleNamespace(id=self.server))
+        key = f"{self.server}:2"
+        midnight = datetime(2027, 1, 1, 3, tzinfo=timezone.utc)
+        before = midnight - timedelta(seconds=1)
+        self.db.member_profiles.insert_one({
+            "_id": key, "earned": {"legado_do_cafe_2025": before}, "featured": [],
+            "active_days": [f"2025-12-0{i}" for i in range(1, 8)],
+        })
+        with patch.object(profile_service, "datetime") as clock:
+            clock.now.return_value = before
+            asyncio.run(profile_service.ProfileService().record_activity(member, before))
+            first = self.read()
+            self.assertEqual(self.triumph(first, "guardiao_do_legado")["level"], 1)
+            selected = ["guardiao_do_legado", "legado_do_cafe_2026"]
+            profile_service.ProfileService.save_settings(self.server, 2, {"featured": selected})
+            clock.now.return_value = midnight
+            self.assertEqual(self.triumph(self.read(), "guardiao_do_legado")["level"], 1)
+            for _ in range(2):
+                asyncio.run(profile_service.ProfileService().record_activity(member, midnight))
+            upgraded = self.read()
+            self.assertEqual(upgraded["newly_unlocked"], ["legado_do_cafe_2027"])
+            self.assertEqual(self.triumph(upgraded, "guardiao_do_legado")["level"], 2)
+            self.assertEqual(upgraded["featured"], selected)
+            self.assertFalse(self.read()["newly_unlocked"])
+        stored = self.db.member_profiles.find_one({"_id": key})
+        self.assertEqual(stored["activity_2026"], "2026-12-31")
+        self.assertEqual(stored["activity_2027"], "2027-01-01")
+        self.assertEqual(stored["earned"]["guardiao_do_legado"].replace(tzinfo=timezone.utc), before)
+        self.assertNotIn("guardiao_do_legado_2", stored["earned"])
+
     def test_existing_collection_grants_guardian_and_master_once_without_resetting_highlights(self):
         key = f"{self.server}:2"
         featured = ["triplice_coroa", "legado_do_cafe_2025", "legado_do_cafe_2026"]

@@ -11,7 +11,7 @@ import re
 from datetime import date, datetime, timezone
 from typing import Any
 
-from .profile_legacy import LEGACY, SAO_PAULO, presence_days, ranking_periods
+from .profile_legacy import ACTIVITY_YEARS, GUARDIAN, LEGACY, SAO_PAULO, guardian_level, presence_days, ranking_periods
 from .profile_progress import BARISTA_IDS, attendance, treasure, victories
 from .profile_special import IDEALIZADOR, beta_badge, idea_badge
 
@@ -44,7 +44,7 @@ TRIUMPHS = (
     ("triplice_coroa", "Tríplice Coroa", "Vença 3 edições de eventos em pelo menos 2 modalidades.", 3, "wins"),
     ("coroa_do_cafe", "Coroa do Café", "Termine 3 meses no Top 3 do ranking de chat.", 3, "podiums"),
     ("casa_sempre_aberta", "Casa Sempre Aberta", "Participe em 2 dias distintos a cada mês durante 12 meses seguidos.", 12, "months"),
-    ("guardiao_do_legado", "Guardião do Legado", "Reúna duas edições diferentes do Legado do Café.", 2, "legacy_editions"),
+    (GUARDIAN, "Guardião do Legado", "Reúna duas edições diferentes do Legado do Café.", 2, "legacy_editions"),
 )
 TRIUMPH_IDS = tuple(item[0] for item in TRIUMPHS)
 
@@ -106,16 +106,16 @@ def _earned(profile_doc: Any, achievement_id: str) -> bool:
     return False
 
 
-def has_legacy_activity(profile, chat, voice, guild_id, user_id, today):
+def has_legacy_activity(profile, chat, voice, guild_id, user_id, today, year):
     """Apply the same ownership checks before granting or skipping fallback reads."""
     if (_doc_belongs(profile, guild_id) and _user_matches(profile, user_id)
-            and any(presence_days(profile, today))):
+            and any(presence_days(profile, today, year))):
         return True
     # Only the chat counter is tied to one specific Café channel. Unscoped
     # voice rankings can mix calls from the main and test servers.
     for doc, unscoped in ((chat, True), (voice, False)):
         if (_doc_belongs(doc, guild_id, allow_legacy=unscoped) and _user_matches(doc, user_id)
-                and any(ranking_periods(doc, today))):
+                and any(ranking_periods(doc, today, year))):
             return True
     return False
 
@@ -209,11 +209,14 @@ def build_profile(
     legacy_allowed = is_main and real_guild_id == main_guild_id
     if legacy_allowed:
         years = set(legacy_years)
-        if db_ok and has_legacy_activity(profile_doc, chat_doc, voice_doc, main_guild_id, user_id, today):
-            years.add(2026)
         for year, (aid, name, description) in LEGACY.items():
+            if year > today.year:
+                continue
             if not _earned(profile_doc, aid):
-                if not db_ok or year not in years or year > today.year:
+                if not db_ok:
+                    continue
+                if year not in years and (year not in ACTIVITY_YEARS or not has_legacy_activity(
+                        profile_doc, chat_doc, voice_doc, main_guild_id, user_id, today, year)):
                     continue
                 newly_unlocked.append(aid)
             legacy.append({"id": aid, "name": name, "description": description, "unlocked": True})
@@ -250,9 +253,12 @@ def build_profile(
         if db_ok and unlocked_now and not _earned(profile_doc, aid):
             newly_unlocked.append(aid)
         group = triumphs if aid in TRIUMPH_IDS else achievements
-        group.append({"id": aid, "name": name, "description": description, "progress": progress,
-                      "unlocked": unlocked, "current": current if current is not None else 0.0,
-                      "target": target, "available": available, "secondary": secondary.get(kind)})
+        badge = {"id": aid, "name": name, "description": description, "progress": progress,
+                 "unlocked": unlocked, "current": current if current is not None else 0.0,
+                 "target": target, "available": available, "secondary": secondary.get(kind)}
+        if aid == GUARDIAN and unlocked and len(legacy) >= target:
+            badge.update(guardian_level(len(legacy)))
+        group.append(badge)
 
     special = []
     if is_main:
