@@ -5,6 +5,17 @@ arquivo. O projeto segue [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-16
+
+### Added
+
+- `/campeao_evento` permite às contas de `ADMIN_AUDIT_DM_USER_IDS` e à Equipe
+  de Eventos registrar em particular os vencedores de edições encerradas
+  fora do placar automático do Animes Café.
+- Cada vitória manual concede **Campeão de Eventos** e conta para **Tríplice
+  Coroa** na modalidade escolhida. Em caso de empate, cada vencedor recebe
+  uma vitória por edição, mesmo se o comando for reenviado.
+
 ## [1.4.0] - 2026-12-16
 
 ### Added
@@ -176,3 +187,4 @@ Primeira versao de codigo formalmente identificada e publicada na branch
 [1.3.0]: https://github.com/viniprati/HatsuTech/compare/fa64347...2e0c8fd
 [1.3.1]: https://github.com/viniprati/HatsuTech/compare/e777e25...62e81c4
 [1.4.0]: https://github.com/viniprati/HatsuTech/compare/1b970ca...e850d18
+[1.5.0]: https://github.com/viniprati/HatsuTech/compare/0caa80c...8d8832e
