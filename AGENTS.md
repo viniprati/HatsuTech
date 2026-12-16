@@ -85,7 +85,8 @@ Without an explicit test port or `HATSUTECH_TEST_MONGO_URI` (loopback only), the
 integration tests are skipped. CI starts the local replica and runs both suites.
 These tests cover guild treasury operations, slot donations, paid guild and VIP
 slot upgrades, profile awards, concurrent idea registration, Beta Tester
-tenure and revocation, attendance, event finals and monthly chat rollover.
+tenure and revocation, attendance, automatic and manual event finals including
+ties and concurrent retries, and monthly chat rollover.
 Unit tests also cover VIP capacity alerts and deduplication.
 
 When tests, linting or type checking are added later, update this file and the

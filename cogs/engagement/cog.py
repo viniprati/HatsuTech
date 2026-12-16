@@ -223,6 +223,7 @@ HELP_DATA = {
         "commands": [
             ("📊", "admin_stats", "Painel administrativo de ranks e sistema.", "Admin"),
             ("💡", "ideia_implementada", "Registra uma ideia aprovada e implementada no bot.", "Acesso restrito"),
+            ("🏆", "campeao_evento", "Confirma um vencedor de uma edição encerrada fora do placar automático.", "Acesso restrito"),
             ("☕", "tag", "Avisa por DM quem usa a tag e ainda não resgatou Apoiador.", "Admin"),
             ("<:Vip_Requiem:1512192545172492449>", "admin_vip", "Lista e audita VIPs pessoais.", "Admin"),
             ("✨", "admin_emoji", "Força a troca do emoji de uma guilda.", "Admin"),

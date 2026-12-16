@@ -34,7 +34,9 @@ two special recognitions and earned Legacy editions, or let you feature up to th
 on future cards. All settings belong to the requesting member and server.
 
 Only accounts listed in `ADMIN_AUDIT_DM_USER_IDS` can credit an approved
-idea after implementation with `/ideia_implementada` in Animes Café.
+idea with `/ideia_implementada` or record a confirmed winner with
+`/campeao_evento` in Animes Café. Use the latter for completed events
+outside the automatic scoreboard. Each edition counts once per winner.
 Beta Tester uses the most recent test-server join time and upgrades after
 7, 30, 90 and 180 full days. A confirmed departure removes its saved highlight.
 

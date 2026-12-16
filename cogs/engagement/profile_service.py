@@ -63,6 +63,18 @@ def _legacy_years(gid, uid, stored, chat, voice, now):
     return years
 
 
+def save_event_champion(uid: str, now: datetime) -> bool:
+    """Automatic and staff-confirmed finals preserve the same first award."""
+    gid = str(MAIN_GUILD_ID)
+    result = profiles_col.update_one(
+        {"_id": f"{gid}:{uid}"},
+        {"$min": {"earned.campeao_de_eventos": now},
+         "$setOnInsert": {"guild_id": gid, "user_id": uid}},
+        upsert=True,
+    )
+    return bool(result.acknowledged)
+
+
 async def record_event_achievements(guild, scores: dict, *, source: str):
     """Keep newly observed winners when an event closes, before later editions replace it."""
     if guild is None or guild.id != MAIN_GUILD_ID or not isinstance(scores, dict):
@@ -75,14 +87,7 @@ async def record_event_achievements(guild, scores: dict, *, source: str):
         member = guild.get_member(uid)
         if member is not None and member.bot:
             continue
-        result = await asyncio.to_thread(
-            profiles_col.update_one,
-            {"_id": f"{guild.id}:{uid}"},
-            {"$min": {"earned.campeao_de_eventos": now},
-             "$setOnInsert": {"guild_id": str(guild.id), "user_id": str(uid)}},
-            upsert=True,
-        )
-        if not result.acknowledged:
+        if not await asyncio.to_thread(save_event_champion, winner, now):
             log.warning("profile_event_awards_incomplete source=%s saved=%s winners=%s", source, saved, len(winner_ids))
             return
         saved += 1
