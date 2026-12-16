@@ -18,20 +18,22 @@ if __name__ == "__main__":
 from cogs.engagement.commands.perfil_command import THEMES, _collection_files, collection_pages, collection_view
 from cogs.engagement.profile_renderer import BADGE_SPECS, PALETTE, _badge_image, _font, render_profile
 from cogs.engagement.profile_rules import MAIN_GUILD_ID, build_profile
+from cogs.engagement.profile_special import BETA, IDEALIZADOR, LEVELS, idea_art
 
 
-def sample_profile(theme="cafe", case="partial", featured=3, legacy=False):
+def sample_profile(theme="cafe", case="partial", featured=3, legacy=False, ideas=0, beta=False):
     now = datetime(2026, 12, 15, tzinfo=timezone.utc)
     empty, full = case == "empty", case == "full"
     facts = dict(
         display_name="PRATI", username="devprati", user_id="42", guild_id=MAIN_GUILD_ID,
         server_name="Animes Café", joined_at=now if empty else datetime(2025, 9, 2, tzinfo=timezone.utc),
         role_ids=[] if empty else [1351596017631494195], owner_id=None if empty else 42,
-        server_tag=full,
+        server_tag=full, beta_member=beta if case != "offline" else None,
     )
     pins = ["criador_da_hatsu", "lenda_do_cafe", "cafeinado"]
     if legacy:
         pins = ["legado_do_cafe_2025", "legado_do_cafe_2026", "cafeinado"]
+    pins = ([IDEALIZADOR] if ideas else []) + ([BETA] if beta else []) + pins
     month = "2026-01" if legacy else "2025-12"
     progress = case == "progress"
     finals, slots, days = [], [], []
@@ -47,7 +49,7 @@ def sample_profile(theme="cafe", case="partial", featured=3, legacy=False):
         if progress:
             days.pop()
     return build_profile(
-        facts, now=now, data_available=case != "offline",
+        facts, now=now, data_available=case != "offline", idea_count=ideas,
         legacy_years={2025} if legacy else set(),
         chat_doc={"count": 0 if empty else 63880},
         voice_doc={"time": 0 if empty else (1000 if full else 770.5)*3600},
@@ -129,20 +131,51 @@ def challenge_preview():
     return canvas
 
 
+def special_preview():
+    canvas = Image.new("RGB", (1240, 610), "#222327")
+    draw = ImageDraw.Draw(canvas)
+    draw.text((568, 45), "Idealizador da Hatsu", font=_font(32, True), anchor="mm", fill="#FFF9EF")
+    draw.text((1114, 45), "Beta Tester", font=_font(32, True), anchor="mm", fill="#FFF9EF")
+    draw.line((1000, 24, 1000, 304), fill="#53545E", width=2)
+    for i, (theme, title) in enumerate(THEMES.items()):
+        y = 325 + i * 95
+        colors = PALETTE[theme]
+        draw.rectangle((0, y, 1240, y+95), fill=colors["bg"])
+        draw.text((22, y+47), title, font=_font(20, True), fill=colors["accent"], anchor="lm")
+    pins = [(idea_art(level), level, f"{n} ideia" if n == 1 else f"{n} ideias") for n, level in LEVELS]
+    pins.append((BETA, "Membro atual", "Servidor de testes"))
+    for i, (asset, title, label) in enumerate(pins):
+        x = 241 + 219*i
+        icon = _badge_image(asset, "unlocked").resize((164, 164), Image.Resampling.LANCZOS)
+        canvas.paste(icon, (x-82, 74), icon)
+        draw.text((x, 259), title, font=_font(25, True), anchor="mm", fill="#FFF9EF")
+        draw.text((x, 291), label, font=_font(19), anchor="mm", fill="#D5D6DD")
+        for j in range(len(THEMES)):
+            pin = _badge_image(asset, "featured").resize((62, 62), Image.Resampling.LANCZOS)
+            canvas.paste(pin, (x-31, 341+j*95), pin)
+    return canvas
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "scripts/output/profile_preview.png")
     parser.add_argument("--theme", choices=THEMES, default="cafe")
     parser.add_argument("--case", choices=("empty", "partial", "full", "progress", "offline"), default="partial")
     parser.add_argument("--challenges", type=Path, help="Enamel pin artwork across all three themes")
+    parser.add_argument("--special", type=Path, help="Four idea levels and Beta Tester on all themes")
+    parser.add_argument("--ideas", type=int, default=0, help="Fictional count of confirmed ideas")
+    parser.add_argument("--beta", action="store_true", help="Simulate current test server membership")
     parser.add_argument("--featured", type=int, choices=range(4), default=3)
     parser.add_argument("--legacy", action="store_true", help="Simulate 2025 membership and dated 2026 activity")
     parser.add_argument("--collection", type=Path, help="Additional local PNG simulating the Discord message")
     args = parser.parse_args()
-    profile = sample_profile(args.theme, args.case, args.featured, args.legacy)
+    profile = sample_profile(args.theme, args.case, args.featured, args.legacy, args.ideas, args.beta)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_bytes(render_profile(profile))
     print(args.output)
+    if args.special:
+        args.special.parent.mkdir(parents=True, exist_ok=True)
+        special_preview().save(args.special)
     if args.challenges:
         args.challenges.parent.mkdir(parents=True, exist_ok=True)
         challenge_preview().save(args.challenges)

@@ -15,7 +15,8 @@ continuam privadas mesmo quando o membro compartilha o cartão.
 - Em `sobre`, escreva até 100 caracteres. Um espaço limpa a descrição salva.
 - **Ver conquistas** abre duas mensagens privadas no mesmo clique. A primeira
   traz o total do catálogo e as dez insígnias originais. A segunda reúne os
-  cinco Desafios do Café. Em cada grupo, as metas pendentes aparecem primeiro.
+  cinco Desafios do Café, os reconhecimentos especiais e as edições Legado
+  obtidas. Em cada grupo regular, as metas pendentes aparecem primeiro.
   Depois vêm as desbloqueadas, começando
   pelos destaques, e as que estão sem dados. A lista mostra os requisitos e o
   estado em texto, inclusive quando não é possível anexar as miniaturas.
@@ -23,15 +24,14 @@ continuam privadas mesmo quando o membro compartilha o cartão.
   arredondadas para baixo em décimos para não antecipar um desbloqueio.
   "Dados indisponíveis" indica que não há contagem confiável para a meta.
   A mesma moldura dourada identifica os destaques na lista e no cartão.
-  A seção **Legado** aparece depois dos desafios e só mostra edições obtidas.
   O denominador segue o catálogo regular, hoje com 15 itens incluindo Criador
-  da Hatsu e Barista Mestre. Legado fica fora do total.
+  da Hatsu e Barista Mestre. Legado e os reconhecimentos especiais ficam fora do total.
 - **Destacar insígnias** abre um formulário com a seleção atual. Escolha até
   três insígnias desbloqueadas e envie para salvar. Desmarque todas e envie para
   remover os destaques. Fechar sem enviar mantém a seleção. A confirmação é
   privada e a mudança aparece no próximo `/perfil`. Cartões anteriores permanecem
   intactos. Sem preferência salva, o cartão usa até três conquistas regulares.
-  As edições de legado aparecem no cartão só por escolha do membro e dividem
+  Legado e os reconhecimentos especiais aparecem no cartão só por escolha do membro e dividem
   esses três espaços. Uma seleção vazia salva continua vazia.
 
 Há um intervalo de vinte segundos por membro/servidor e no máximo dois cartões
@@ -127,6 +127,82 @@ no requisito menos avançado.
 estar ativo no momento da concessão. Depois de concedido, Barista Mestre
 permanece. Criador da Hatsu, Legado e o próprio Barista ficam de fora.
 
+## Reconhecimentos especiais
+
+**Idealizador da Hatsu** e **Beta Tester** aparecem em **Ver conquistas**.
+Ambas podem ser destacadas junto às regulares e ao Legado, com um limite
+conjunto de três. Elas ficam fora do total de 15 e das 13 metas do Barista
+Mestre. Um cartão público só identifica um reconhecimento se o autor o destacar.
+
+### Como a staff registra uma ideia implementada
+
+1. No Animes Café, confirme que a equipe aprovou a ideia e que a mudança já
+   está no bot. Escolha uma referência permanente para a ideia.
+2. Abra `/registrar_ideia`. Selecione o membro em `autor`, escreva um
+   `titulo` de até 120 caracteres e preencha `referencia`. Marque
+   `confirmada` como **Sim** e envie. O comando aceita administradores do
+   servidor, o dono do bot e o cargo de acesso total. O servidor de testes
+   não pode registrar concessões.
+3. Confira a referência e o autor na resposta privada. Se a referência já
+   existir, o bot mostra o autor original e mantém o registro anterior.
+   Se a gravação não for confirmada, repita com a mesma referência.
+
+Exemplo fictício com um ID interno
+
+```text
+/registrar_ideia autor:@Membro titulo:Filtro de temas referencia:id:CAFE-42 confirmada:Sim
+```
+
+Para uma issue ou PR de `viniprati/HatsuTech`, use o número, como `#83`,
+ou a URL do item. `PR #83`, `issue #83` e a URL do PR 83 representam a mesma
+referência. IDs internos usam `id:` seguido de até 64 letras sem acentos,
+dígitos, pontos, hífens ou sublinhados, começando por letra ou dígito.
+Maiúsculas e minúsculas são equivalentes. Se uma ideia tiver issue e PR
+com **números diferentes**, a equipe deve usar sempre a mesma referência.
+O comando registra a confirmação humana e não consulta o GitHub.
+
+Cada referência tem uma única chave por servidor em `profile_ideas`. O MongoDB
+grava autor, título, referência, estado, responsável e data apenas na primeira
+inserção. Reenvios simultâneos não somam pontos extras. A consulta usa um
+índice por servidor, autor e estado e conta apenas `approved_implemented`.
+O perfil nunca mostra títulos, referências nem dados de quem registrou.
+
+| Nível | Ideias confirmadas |
+| --- | --- |
+| Bronze | 1 a 2 |
+| Prata | 3 a 4 |
+| Ouro | 5 a 9 |
+| Diamante | 10 ou mais |
+
+No próximo `/perfil`, o membro vê o nível por escrito e quantas ideias faltam
+para o próximo. O ID salvo é sempre `idealizador_da_hatsu`. A primeira concessão
+fica em `earned` e a arte acompanha o nível, sem ocupar outra vaga de destaque.
+
+### Como o bot verifica Beta Tester
+
+A fonte é o servidor `1442105700246491189`. Mantenha esse valor em
+`TEST_GUILD_ID` e entre os `ALLOWED_GUILD_IDS`. A mesma instância precisa
+participar dos dois servidores. O intent de membros já está ligado no código
+e precisa estar disponível no portal do Discord. Ao ficar pronto, o bot tenta
+consultar a própria conta nesse servidor. O log `profile_beta_access status=available`
+confirma a consulta. Em caso de `status=unconfirmed`, confira a configuração,
+a presença do bot e a disponibilidade do Discord.
+
+- O uso de `/perfil` dentro do servidor de testes confirma a participação.
+  No Café, o bot consulta individualmente o autor. Também verifica a condição
+  ao salvar um destaque que contém `beta_tester`.
+- Somente uma remoção confirmada ou a resposta **Unknown Member** (10007)
+  confirma ausência. O próximo cartão e o seletor ocultam a insígnia. Ao
+  retornar, o membro recupera a elegibilidade e a preferência anterior se
+  ela ainda estiver salva. Cartões já enviados não são reescritos.
+- Em erro de rede, falta de acesso ou servidor indisponível, vale a última
+  confirmação em memória ou em `profile_beta`, compartilhada pelos dois
+  servidores. Sem confirmação anterior a coleção informa **Dados indisponíveis**.
+  Beta Tester não é uma conquista permanente em `earned`.
+- A verificação guarda somente a chave do servidor e da conta consultada e um
+  indicador de presença. Eventos de entrada e saída atualizam registros
+  existentes. O perfil não solicita nem divulga uma lista de membros.
+
 ## Legado do Café
 
 As edições são independentes e exclusivas do servidor principal. Uma conta pode
@@ -185,7 +261,7 @@ Consulte registros externos para complementar os períodos perdidos.
 
 Os dados ficam em `member_profiles`, com `_id` `guild_id:user_id`, IDs string,
 preferências, as datas de presença descritas acima e um mapa de primeiras
-concessões para 15 conquistas regulares e duas de legado.
+concessões para as regulares, as duas edições Legado e Idealizador da Hatsu.
 O índice composto por `guild_id`/`user_id` é criado pela inicialização existente.
 Conteúdo de mensagens e avatares não são armazenados por esta feature.
 
@@ -216,7 +292,7 @@ de gravação nunca são apresentadas como personalização salva.
 
 ## Arte e operação
 
-Os 17 pares de SVGs e PNGs transparentes estão em `assets/profile/badges/`.
+Os 22 pares de SVGs e PNGs transparentes estão em `assets/profile/badges/`.
 `python scripts/build_profile_assets.py` reconstrói ambos a partir das mesmas
 geometrias com Pillow. Montserrat e sua licença OFL estão em `assets/profile/fonts/`.
 As cenas em `assets/profile/themes/` e o avatar padrão `assets/profile/guest.jpg`
@@ -225,7 +301,7 @@ na execução do bot. O cache armazena somente arte do projeto e fontes.
 
 O painel usa `LayoutView`, `Section` e `Thumbnail` do discord.py 2.7.1. A
 primeira mensagem usa até 37 componentes e dez anexos. A segunda usa até
-sete anexos, incluindo Legado. A edição usa um seletor opcional
+nove anexos, incluindo os dois reconhecimentos especiais e Legado. A edição usa um seletor opcional
 dentro de um formulário para permitir rever a escolha antes de enviar.
 
 `python scripts/preview_profile.py --theme sakura` gera uma prévia fictícia em
@@ -236,6 +312,13 @@ uma simulação da coleção em largura de celular, execute
 
 ```bash
 python scripts/preview_profile.py --theme midnight --case progress --featured 2 --output scripts/output/midnight.png --collection scripts/output/conquistas.png --challenges scripts/output/insignias.png
+```
+
+Para simular quatro ideias, participação no servidor de testes e as duas
+edições Legado, e comparar as cinco artes nos três temas, execute
+
+```bash
+python scripts/preview_profile.py --case progress --ideas 4 --beta --legacy --special scripts/output/especiais/insignias.png --output scripts/output/especiais/cartao.png --collection scripts/output/especiais/colecao.png
 ```
 
 A simulação usa o texto e os anexos do painel real. A tipografia e as quebras de

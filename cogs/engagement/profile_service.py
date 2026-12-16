@@ -9,10 +9,11 @@ import logging
 from config import MAIN_GUILD_ID
 from database import (
     eco_users_col, event_col, get_db_failure_generation, guild_reward_receipts_col, guilds_col, is_db_online, msg_col,
-    guild_contributions_col, guild_history_col, profile_finals_col, profiles_col, vip_col, voice_col,
+    guild_contributions_col, guild_history_col, profile_finals_col, profile_ideas_col, profiles_col, vip_col, voice_col,
 )
 from utils import BOT_OWNER_ID, get_data_guild_id
 from .profile_finals import EVENT_MODES, winners
+from .profile_ideas import CONFIRMED
 from .profile_legacy import (
     LEGACY, SAO_PAULO, START, VIP_DATES, activity_receipts, listed_years, receipt_query, vip_days,
 )
@@ -120,6 +121,7 @@ class ProfileService:
         stored = profiles_col.find_one({"_id": key}) or {}
         online = is_db_online() and get_db_failure_generation() == initial_failures
         chat = voice = economy = team = None
+        idea_count = None
         events, finals, contributions, slot_receipts = [], [], [], []
         now = datetime.now(timezone.utc)
         legacy_years = set()
@@ -128,6 +130,9 @@ class ProfileService:
             uid = facts["user_id"]
             gid = facts["data_guild_id"]
             if gid == str(MAIN_GUILD_ID):
+                idea_count = profile_ideas_col.count_documents({
+                    "guild_id": gid, "author_id": uid, "status": CONFIRMED,
+                })
                 chat = msg_col.find_one({"_id": uid}) or {}
                 voice = voice_col.find_one({"_id": uid}) or {}
                 # Read closed memberships first. An exit racing this read may
@@ -157,7 +162,7 @@ class ProfileService:
         profile = build_profile(
             facts, chat_doc=chat, voice_doc=voice, economy_doc=economy,
             guild_doc=team, profile_doc=stored, event_docs=events,
-            finals=finals, contributions=contributions, slot_receipts=slot_receipts,
+            finals=finals, contributions=contributions, slot_receipts=slot_receipts, idea_count=idea_count,
             data_available=online, now=now, legacy_years=legacy_years,
         )
         profile["persistence_available"] = online

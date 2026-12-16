@@ -19,6 +19,13 @@ TEAL = "#188587"
 BLUE = "#70CCFF"
 VIOLET = "#B09CFF"
 SCALE = 12
+IDEA_METALS = {
+    "idealizador_da_hatsu": ("#E79158", "#AE5338", "#FFD0A0"),
+    "idealizador_da_hatsu_prata": ("#CBDBF2", "#7586AB", "#F5FCFF"),
+    "idealizador_da_hatsu_ouro": ("#FFD643", "#EB881B", "#FFF5A3"),
+    "idealizador_da_hatsu_diamante": ("#62E6FA", "#387BD9", "#CAFFF9"),
+}
+SPECIAL_ART = (*IDEA_METALS, "beta_tester")
 
 
 def star(x, y, r):
@@ -40,7 +47,57 @@ def geometry(aid):
     def paint(color, *points):
         shape(color, *points, stroke=None, width=0)
 
-    if aid in LEGACY_IDS:
+    if aid in IDEA_METALS:
+        # One light bulb and coffee-bean filament. The metal and highlights evolve.
+        metal, shade, light = IDEA_METALS[aid]
+        for a, b in (((8, 14), (11, 17)), ((53, 17), (56, 14)),
+                     ((6, 28), (10, 28)), ((54, 28), (58, 28))):
+            line(a, b, width=6)
+            line(a, b, color=metal, width=2.4)
+        shape(INK, (23, 43), (41, 43), (39, 54), (35, 58), (29, 58), (25, 54))
+        shape(metal, (23, 45), (22, 40, 19, 37), (13, 32, 13, 24),
+              (13, 6, 32, 6), (51, 6, 51, 24), (51, 32, 45, 37),
+              (42, 40, 41, 45))
+        paint(shade, (16, 30), (29, 42, 39, 31), (48, 24, 46, 15),
+              (54, 27, 43, 37), (40, 40, 40, 44), (24, 44), (23, 39, 20, 36))
+        paint(light, (16, 25), (16, 8, 33, 8), (43, 9, 45, 15),
+              (34, 9, 24, 19), (20, 25, 16, 25))
+        if aid.endswith("diamante"):
+            paint(GLINT, (15, 22), (23, 10), (32, 8), (25, 16))
+            paint(light, (46, 16), (49, 24), (39, 36))
+            paint("#88ADFF", (42, 37), (32, 42), (45, 30))
+        line((20, 19), (22, 13, 29, 12), color=GLINT, width=2.6)
+        line((32, 43), (32, 33), width=3)
+        shape("#733A34", (25, 35), (18, 28, 27, 20), (35, 12, 41, 20),
+              (46, 27, 37, 34), (30, 40, 25, 35), width=2.5)
+        line((27, 33), (32, 32, 32, 27), (32, 22, 38, 21), color=light, width=2.5)
+        for y in (46, 52):
+            line((24, y), (40, y-1), width=7)
+            line((24, y), (40, y-1), color=metal, width=3)
+            line((25, y), (29, y-.25), color=light, width=2.2)
+        if aid.endswith(("ouro", "diamante")):
+            shape(GLINT, (47, 5), (49, 10), (54, 12), (49, 14), (47, 19),
+                  (45, 14), (40, 12), (45, 10), width=1.8)
+    elif aid == "beta_tester":
+        # Laboratory flask with a contrasting approval check.
+        shape("#C9F9FF", (24, 11), (40, 11), (40, 24), (55, 47),
+              (61, 57, 49, 57), (15, 57), (3, 57, 9, 47), (24, 24))
+        paint("#75C8EB", (36, 12), (38.5, 12), (38.5, 25),
+              (53, 46), (48, 49), (34, 26))
+        shape(VIOLET, (20, 33), (28, 28, 35, 33), (40, 36, 46, 33), (55, 47),
+              (61, 57, 49, 57), (15, 57), (3, 57, 9, 47), width=2.6)
+        paint("#754AC4", (10, 50), (38, 57, 47, 38), (54, 49),
+              (58, 56, 47, 55.5), (15, 55.5), (8, 55, 10, 50))
+        shape(MINT, (23, 6), (41, 6), (47, 6, 44, 13), (20, 13), (17, 6, 23, 6))
+        line((24, 9.5), (31, 9.5), color=GLINT, width=2)
+        line((28, 18), (28, 23), color=GLINT, width=2.8)
+        for x, y, r in ((13, 22, 4), (51, 23, 3)):
+            shape(MINT, (x-r, y), (x-r, y-r, x, y-r), (x+r, y-r, x+r, y),
+                  (x+r, y+r, x, y+r), (x-r, y+r, x-r, y), width=2.2)
+        tick = [(22, 42), (29, 49), (42, 36)]
+        line(*tick, width=8)
+        line(*tick, color=GLINT, width=3.6)
+    elif aid in LEGACY_IDS:
         # Commemorative cup and a broad ivory date plaque. The digits are
         # paths too, so SVG and PNG need no font lookup at thumbnail size.
         year = aid[-4:]
@@ -344,11 +401,11 @@ def build_badge(aid):
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    for aid in (*IDS, *LEGACY_IDS):
+    for aid in (*IDS, *LEGACY_IDS, *SPECIAL_ART):
         svg, image = build_badge(aid)
         (OUT / f"{aid}.svg").write_text(svg, encoding="utf-8", newline="\n")
         image.save(OUT / f"{aid}.png", optimize=True)
-    print(f"Built {len(IDS) + len(LEGACY_IDS)} SVG/PNG badge pairs in {OUT}")
+    print(f"Built {len(IDS) + len(LEGACY_IDS) + len(SPECIAL_ART)} SVG/PNG badge pairs in {OUT}")
 
 
 IDS = ("lenda_do_cafe", "cafeinado", "voz_do_cafe", "criador_da_hatsu", "maratonista",

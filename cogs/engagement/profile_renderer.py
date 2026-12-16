@@ -13,6 +13,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps, UnidentifiedImageError
 
 from .profile_legacy import LEGACY
 from .profile_rules import ACHIEVEMENTS
+from .profile_special import SPECIAL_ART
 
 log = logging.getLogger(__name__)
 ASSETS = Path(__file__).resolve().parents[2] / "assets/profile"
@@ -20,7 +21,7 @@ BADGE_DIR = ASSETS / "badges"
 FONT_DIR = ASSETS / "fonts"
 BADGE_SPECS = {aid: (name, kind, description) for aid, name, description, _, kind in ACHIEVEMENTS}
 LEGACY_NAMES = {aid: name for aid, name, _ in LEGACY.values()}
-PIN_NAMES = {**{aid: spec[0] for aid, spec in BADGE_SPECS.items()}, **LEGACY_NAMES}
+PIN_NAMES = {**{aid: spec[0] for aid, spec in BADGE_SPECS.items()}, **LEGACY_NAMES, **SPECIAL_ART}
 PALETTE = {
     "cafe": dict(bg="#103331", panel="#204B46", rule="#47716B", muted="#BEE1D3", accent="#FFD18B"),
     "sakura": dict(bg="#402139", panel="#60344F", rule="#91617D", muted="#F1D0E1", accent="#FFB4CD"),
@@ -164,6 +165,7 @@ def _badge_image(aid, state):
             "presenca_marcante": 176, "criador_da_hatsu": 186, "campeao_de_eventos": 184,
             "triplice_coroa": 184, "casa_sempre_aberta": 162,
             "tesouro_da_guilda": 172, "barista_mestre": 172,
+            **dict.fromkeys(SPECIAL_ART, 180), "beta_tester": 172,
         }.get(aid, 178 if aid in LEGACY_NAMES else 196)
         pin = icon.resize((side, side), Image.Resampling.LANCZOS)
         icon = _brass_frame().copy()
@@ -230,8 +232,10 @@ def _awards(profile):
                 and a.get("id") in BADGE_SPECS and a.get("unlocked")}
     legacy = {a["id"] for a in profile.get("legacy", []) if isinstance(a, dict)
               and a.get("id") in LEGACY_NAMES and a.get("unlocked")}
-    eligible = unlocked | legacy
-    featured = list(dict.fromkeys(aid for aid in profile.get("featured", []) if aid in eligible))[:3]
+    special = {b["id"]: b["art"] for b in profile.get("special", [])
+               if b.get("unlocked") and b.get("art") in SPECIAL_ART}
+    eligible = unlocked | legacy | special.keys()
+    featured = list(dict.fromkeys(special.get(aid, aid) for aid in profile.get("featured", []) if aid in eligible))[:3]
     return len(unlocked), featured
 
 

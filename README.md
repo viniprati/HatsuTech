@@ -29,8 +29,8 @@ main areas are:
 weighted voice ranking hours, balances and unlocked achievement count.
 It is private by default. Use `publico:True` to share it.
 Set `tema` (Café, Sakura or Meia-noite) and `sobre` (up to 100 characters) in the
-same command. The buttons open your private collection of 15 regular badges and
-earned Legacy editions, or let you feature up to three unlocked badges
+same command. The buttons open your private collection of 15 regular badges,
+two special recognitions and earned Legacy editions, or let you feature up to three unlocked badges
 on future cards. All settings belong to the requesting member and server.
 
 After deploying the feature, run `!sync` in each authorized server. Ship the

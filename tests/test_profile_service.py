@@ -20,10 +20,11 @@ class ProfileServiceTests(unittest.TestCase):
         self.cols = {}
         self.enterContext(patch.object(service, "listed_years", side_effect=lambda _: set()))
         for name in ("profiles_col", "msg_col", "voice_col", "eco_users_col", "guilds_col", "event_col",
-                     "profile_finals_col", "guild_contributions_col", "guild_history_col",
+                     "profile_finals_col", "guild_contributions_col", "guild_history_col", "profile_ideas_col",
                      "guild_reward_receipts_col", "vip_col"):
             col = MagicMock()
             col.find_one.return_value = None
+            col.count_documents.return_value = 0
             col.update_one.return_value = SimpleNamespace(acknowledged=True)
             self.cols[name] = col
             p = patch.object(service, name, col)
@@ -56,6 +57,16 @@ class ProfileServiceTests(unittest.TestCase):
         self.assertFalse(result["data_available"])
         self.assertIsNone(result["chat_points"])
         self.assertIsNone(result["voice_seconds"])
+        self.cols["profiles_col"].update_one.assert_not_called()
+
+    def test_failed_idea_read_never_fabricates_zero_or_an_unlock(self):
+        self.cols["profile_ideas_col"].count_documents.return_value = 0
+        with patch.object(service, "is_db_online", return_value=True), patch.object(
+                service, "get_db_failure_generation", side_effect=[0, 0, 1]):
+            result = service.ProfileService.read_profile(self.facts, "ideas-failed")
+        idea = result["special"][0]
+        self.assertFalse(idea["available"])
+        self.assertIsNone(idea["current"])
         self.cols["profiles_col"].update_one.assert_not_called()
 
     def test_awards_use_atomic_earliest_time_and_separate_profile_scope(self):

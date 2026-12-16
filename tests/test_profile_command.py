@@ -33,6 +33,7 @@ class ProfileCommandTests(unittest.IsolatedAsyncioTestCase):
         self.profile = {"achievements": [], "data_available": True, "persistence_available": True}
         self.cog = SimpleNamespace(profile_render_slots=asyncio.Semaphore(2), profiles=SimpleNamespace(
             read_profile=MagicMock(return_value=self.profile.copy()), save_settings=MagicMock(return_value=True)))
+        self.cog.beta = SimpleNamespace(recent={}, resolve=AsyncMock(return_value=(False, False)))
         p = patch.object(profile_renderer, "render_profile", return_value=b"png")
         self.render = p.start()
         self.addCleanup(p.stop)
@@ -50,6 +51,17 @@ class ProfileCommandTests(unittest.IsolatedAsyncioTestCase):
         self.it.response.defer.reset_mock()
         await command.execute(self.cog, self.it, publico=True)
         self.it.response.defer.assert_awaited_once_with(ephemeral=False, thinking=True)
+
+    async def test_profile_requests_only_the_author_and_passes_a_stale_confirmation(self):
+        self.cog.beta.resolve.return_value = (True, True)
+        await command.execute(self.cog, self.it, publico=True)
+        self.cog.beta.resolve.assert_awaited_once_with(42, source_guild=self.guild.id)
+        facts = self.cog.profiles.read_profile.call_args.args[0]
+        self.assertTrue(facts["beta_member"])
+        self.assertTrue(facts["beta_stale"])
+        response = self.it.edit_original_response.call_args.kwargs
+        self.assertNotIn("Beta Tester", response["attachments"][0].description)
+        self.assertIsNone(response["content"])
 
     async def test_dm_foreign_guild_and_bot_rejected_before_database(self):
         for guild, bot in ((None, False), (SimpleNamespace(id=1), False), (self.guild, True)):
@@ -131,7 +143,7 @@ class ProfileCommandTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(extra["ephemeral"])
         self.assertFalse(extra["allowed_mentions"].users)
         files = {file.filename for file in extra["files"]}
-        self.assertEqual(files, {f"{aid}.png" for aid in ACHIEVEMENT_IDS[10:]})
+        self.assertEqual(files, {f"{aid}.png" for aid in (*ACHIEVEMENT_IDS[10:], "idealizador_da_hatsu", "beta_tester")})
         sections = [c for c in extra["view"].to_components() if c["type"] == 9]
         self.assertEqual({c["accessory"]["media"]["url"] for c in sections},
                          {"attachment://" + name for name in files})
@@ -203,7 +215,7 @@ class ProfileCommandTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(extra["ephemeral"])
             self.assertFalse(extra["allowed_mentions"].users)
             self.assertLessEqual(extra["view"].total_children_count, 40)
-            self.assertEqual(len(extra["files"]), 7)
+            self.assertEqual(len(extra["files"]), 9)
             items = extra["view"].to_components()
             self.assertIn("## Legado", items[-3]["content"])
             for item, badge, file in zip(items[-2:], panel.profile["legacy"], extra["files"][-2:], strict=True):
@@ -214,7 +226,7 @@ class ProfileCommandTests(unittest.IsolatedAsyncioTestCase):
         self.it.followup.send.reset_mock()
         await self.panel().achievements.callback(self.it)
         self.it.followup.send.assert_awaited_once()
-        self.assertEqual(len(self.it.followup.send.call_args.kwargs["files"]), 5)
+        self.assertEqual(len(self.it.followup.send.call_args.kwargs["files"]), 7)
 
     async def test_legacy_only_member_can_feature_clear_and_read_without_artwork(self):
         panel = self.panel(case="empty", legacy=True, featured=0)

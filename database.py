@@ -341,6 +341,8 @@ eco_admin_logs_col = ResilientCollection("eco_admin_logs")
 eco_vip_transactions_col = ResilientCollection("eco_vip_transactions")
 admin_audit_logs_col = ResilientCollection("admin_audit_logs")
 profiles_col = ResilientCollection("member_profiles")
+profile_ideas_col = ResilientCollection("profile_ideas")
+profile_beta_col = ResilientCollection("profile_beta")
 profile_finals_col = ResilientCollection("profile_finals")
 guild_contributions_col = ResilientCollection("guild_contributions")
 guild_history_col = ResilientCollection("guild_history")
@@ -365,6 +367,9 @@ def _initialize_indexes():
             ],
             "contador": [
                 ([("stats_monthly.key", 1), ("stats_monthly.value", -1), ("_id", 1)], "chat_month_rank"),
+            ],
+            "profile_ideas": [
+                ([("guild_id", 1), ("author_id", 1), ("status", 1)], "profile_ideas_by_author"),
             ],
             "member_profiles": [
                 ([("guild_id", 1), ("user_id", 1)], "member_profiles_guild_user"),

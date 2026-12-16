@@ -84,7 +84,8 @@ HATSUTECH_TEST_MONGO_PORT=27019 python -m unittest discover -s tests -v
 Without an explicit test port or `HATSUTECH_TEST_MONGO_URI` (loopback only), the
 integration tests are skipped. CI starts the local replica and runs both suites.
 These tests cover guild treasury operations, slot donations, paid guild and VIP
-slot upgrades, profile awards, attendance, event finals and monthly chat rollover.
+slot upgrades, profile awards, concurrent idea registration, Beta Tester
+membership, attendance, event finals and monthly chat rollover.
 Unit tests also cover VIP capacity alerts and deduplication.
 
 When tests, linting or type checking are added later, update this file and the
