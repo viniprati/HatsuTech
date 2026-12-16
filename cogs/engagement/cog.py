@@ -222,7 +222,7 @@ HELP_DATA = {
         "color": discord.Color.red(),
         "commands": [
             ("📊", "admin_stats", "Painel administrativo de ranks e sistema.", "Admin"),
-            ("💡", "registrar_ideia", "Registra uma ideia aprovada e implementada no bot.", "Admin"),
+            ("💡", "ideia_implementada", "Registra uma ideia aprovada e implementada no bot.", "Acesso restrito"),
             ("☕", "tag", "Avisa por DM quem usa a tag e ainda não resgatou Apoiador.", "Admin"),
             ("<:Vip_Requiem:1512192545172492449>", "admin_vip", "Lista e audita VIPs pessoais.", "Admin"),
             ("✨", "admin_emoji", "Força a troca do emoji de uma guilda.", "Admin"),
@@ -880,21 +880,19 @@ class Engagement(commands.Cog):
             else:
                 await ctx.send("❌ Não consegui carregar as informações do usuário.")
 
-    @app_commands.command(name="registrar_ideia", description="Registre uma ideia aprovada e já implementada na HatsuTech.")
+    @app_commands.command(name="ideia_implementada", description="Credite uma ideia aprovada e já implementada na HatsuTech.")
     @app_commands.guild_only()
-    @check_owner_or_perm(administrator=True)
     @app_commands.describe(
-        autor="Membro do Animes Café que propôs a ideia",
-        titulo="Título da ideia implementada",
-        referencia="Issue ou PR do HatsuTech (#83 ou URL) ou ID interno (id:CAFE-42)",
-        confirmada="Sim confirma que a equipe aprovou a ideia e que ela já está implementada no bot",
+        membro="Membro do Animes Café que propôs a ideia",
+        ideia="Título da ideia aprovada e já implementada",
+        referencia="Issue ou PR do HatsuTech (#83 ou URL) ou código interno (id:CAFE-42)",
     )
-    async def registrar_ideia(self, it: discord.Interaction, autor: discord.Member,
-                              titulo: app_commands.Range[str, 1, 120],
-                              referencia: app_commands.Range[str, 1, 140], confirmada: bool):
-        from .commands.registrar_ideia_command import execute
+    async def ideia_implementada(self, it: discord.Interaction, membro: discord.Member,
+                                 ideia: app_commands.Range[str, 1, 120],
+                                 referencia: app_commands.Range[str, 1, 140]):
+        from .commands.ideia_implementada_command import execute
 
-        await execute(it, autor, titulo, referencia, confirmada)
+        await execute(it, membro, ideia, referencia)
 
     @app_commands.command(name="perfil", description="Veja seu cartão do Café com suas conquistas e estatísticas.")
     @app_commands.guild_only()

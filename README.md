@@ -33,6 +33,11 @@ same command. The buttons open your private collection of 15 regular badges,
 two special recognitions and earned Legacy editions, or let you feature up to three unlocked badges
 on future cards. All settings belong to the requesting member and server.
 
+Only accounts listed in `ADMIN_AUDIT_DM_USER_IDS` can credit an approved
+idea after implementation with `/ideia_implementada` in Animes Café.
+Beta Tester uses the most recent test-server join time and upgrades after
+7, 30, 90 and 180 full days. A confirmed departure removes its saved highlight.
+
 After deploying the feature, run `!sync` in each authorized server. Ship the
 `assets/profile/` directory with the Python code; its fonts include their original
 license. No image-generation service or additional dependency is required.

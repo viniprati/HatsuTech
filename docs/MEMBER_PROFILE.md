@@ -134,32 +134,35 @@ Ambas podem ser destacadas junto às regulares e ao Legado, com um limite
 conjunto de três. Elas ficam fora do total de 15 e das 13 metas do Barista
 Mestre. Um cartão público só identifica um reconhecimento se o autor o destacar.
 
-### Como a staff registra uma ideia implementada
+### Como registrar uma ideia implementada
 
-1. No Animes Café, confirme que a equipe aprovou a ideia e que a mudança já
-   está no bot. Escolha uma referência permanente para a ideia.
-2. Abra `/registrar_ideia`. Selecione o membro em `autor`, escreva um
-   `titulo` de até 120 caracteres e preencha `referencia`. Marque
-   `confirmada` como **Sim** e envie. O comando aceita administradores do
-   servidor, o dono do bot e o cargo de acesso total. O servidor de testes
-   não pode registrar concessões.
-3. Confira a referência e o autor na resposta privada. Se a referência já
-   existir, o bot mostra o autor original e mantém o registro anterior.
-   Se a gravação não for confirmada, repita com a mesma referência.
+Use **`/ideia_implementada`** no Animes Café depois que a equipe aprovar
+a ideia e a mudança entrar no bot. O comando verifica o ID do responsável
+em `ADMIN_AUDIT_DM_USER_IDS` de `config.py`. A lista padrão contém
+`983870132063453235` e `459064218088374293`. Alterar essa variável de
+ambiente também altera quem pode registrar ideias. Cargo de staff, propriedade
+do bot e permissão de administrador não concedem acesso por si mesmos.
 
-Exemplo fictício com um ID interno
+Selecione o autor em `membro`, resuma a proposta em `ideia` (até 120 caracteres)
+e identifique a entrega em `referencia`. Por exemplo, para um código interno
 
 ```text
-/registrar_ideia autor:@Membro titulo:Filtro de temas referencia:id:CAFE-42 confirmada:Sim
+/ideia_implementada membro:@Membro ideia:Filtro de temas referencia:id:CAFE-42
 ```
 
 Para uma issue ou PR de `viniprati/HatsuTech`, use o número, como `#83`,
 ou a URL do item. `PR #83`, `issue #83` e a URL do PR 83 representam a mesma
 referência. IDs internos usam `id:` seguido de até 64 letras sem acentos,
 dígitos, pontos, hífens ou sublinhados, começando por letra ou dígito.
-Maiúsculas e minúsculas são equivalentes. Se uma ideia tiver issue e PR
+O prefixo é opcional para códigos iniciados por letra que contêm um número,
+como `CAFE-42`. Maiúsculas e minúsculas são equivalentes. Se uma ideia tiver issue e PR
 com **números diferentes**, a equipe deve usar sempre a mesma referência.
 O comando registra a confirmação humana e não consulta o GitHub.
+
+Cada registro soma **1 ponto**. A resposta privada mostra a ideia, o autor,
+a referência, o total e o nível. Se a referência já existir, o bot mostra
+os dados do registro original e mantém a pontuação. Em caso de erro, repita
+o comando com a mesma referência. Recusas também são privadas.
 
 Cada referência tem uma única chave por servidor em `profile_ideas`. O MongoDB
 grava autor, título, referência, estado, responsável e data apenas na primeira
@@ -167,16 +170,19 @@ inserção. Reenvios simultâneos não somam pontos extras. A consulta usa um
 índice por servidor, autor e estado e conta apenas `approved_implemented`.
 O perfil nunca mostra títulos, referências nem dados de quem registrou.
 
-| Nível | Ideias confirmadas |
-| --- | --- |
-| Bronze | 1 a 2 |
-| Prata | 3 a 4 |
-| Ouro | 5 a 9 |
-| Diamante | 10 ou mais |
+### Níveis e progresso
 
-No próximo `/perfil`, o membro vê o nível por escrito e quantas ideias faltam
-para o próximo. O ID salvo é sempre `idealizador_da_hatsu`. A primeira concessão
-fica em `earned` e a arte acompanha o nível, sem ocupar outra vaga de destaque.
+| Nível | Idealizador da Hatsu · pontos | Beta Tester · dias completos |
+| --- | ---: | ---: |
+| Bronze | 1 a 2 | 7 a 29 |
+| Prata | 3 a 4 | 30 a 89 |
+| Ouro | 5 a 9 | 90 a 179 |
+| Diamante | 10 ou mais | 180 ou mais |
+
+Em **Ver conquistas**, o membro vê o nível e quantas ideias ou dias faltam
+para o próximo. Os IDs salvos são sempre `idealizador_da_hatsu` e `beta_tester`.
+A arte acompanha o nível sem mudar a seleção. Somente a primeira concessão
+de Idealizador fica em `earned`. Beta Tester depende da permanência atual.
 
 ### Como o bot verifica Beta Tester
 
@@ -188,20 +194,27 @@ consultar a própria conta nesse servidor. O log `profile_beta_access status=ava
 confirma a consulta. Em caso de `status=unconfirmed`, confira a configuração,
 a presença do bot e a disponibilidade do Discord.
 
-- O uso de `/perfil` dentro do servidor de testes confirma a participação.
-  No Café, o bot consulta individualmente o autor. Também verifica a condição
-  ao salvar um destaque que contém `beta_tester`.
+- No Café, `/perfil` consulta individualmente o autor no servidor de testes.
+  Dentro do próprio servidor de testes, o bot pode usar a data de entrada
+  fornecida na interação. A verificação se repete ao salvar Beta Tester.
+- Cada dia corresponde a 24 horas completas desde o último `joined_at` no
+  servidor de testes. A primeira consulta já considera todo o período atual,
+  inclusive antes da implantação, e aplica o maior nível atingido.
 - Somente uma remoção confirmada ou a resposta **Unknown Member** (10007)
-  confirma ausência. O próximo cartão e o seletor ocultam a insígnia. Ao
-  retornar, o membro recupera a elegibilidade e a preferência anterior se
-  ela ainda estiver salva. Cartões já enviados não são reescritos.
-- Em erro de rede, falta de acesso ou servidor indisponível, vale a última
-  confirmação em memória ou em `profile_beta`, compartilhada pelos dois
-  servidores. Sem confirmação anterior a coleção informa **Dados indisponíveis**.
-  Beta Tester não é uma conquista permanente em `earned`.
-- A verificação guarda somente a chave do servidor e da conta consultada e um
-  indicador de presença. Eventos de entrada e saída atualizam registros
-  existentes. O perfil não solicita nem divulga uma lista de membros.
+  confirma ausência. O bot revoga a insígnia e remove apenas esse destaque
+  nos dois servidores. Uma nova data de entrada também identifica retornos
+  ocorridos com o bot offline. A contagem recomeça pela nova entrada e o
+  membro pode selecionar Beta Tester novamente a partir do sétimo dia.
+  Cartões já enviados continuam como estavam.
+- Se a consulta falhar, a coleção informa **Verificação indisponível**.
+  Mesmo num perfil público, o aviso é enviado em particular ao autor.
+  Dias e nível permanecem na última confirmação, inclusive após reiniciar
+  o bot. Uma presença antiga sem data de entrada exige uma consulta válida
+  para comprovar a duração. A falha por si só não apaga a preferência.
+- `profile_beta` guarda a chave do servidor e da conta consultada, presença,
+  data de entrada em UTC e dias confirmados. Eventos de entrada e saída só
+  atualizam registros existentes. O perfil não solicita nem divulga uma
+  lista de membros.
 
 ## Legado do Café
 
@@ -292,7 +305,7 @@ de gravação nunca são apresentadas como personalização salva.
 
 ## Arte e operação
 
-Os 22 pares de SVGs e PNGs transparentes estão em `assets/profile/badges/`.
+Os 25 pares de SVGs e PNGs transparentes estão em `assets/profile/badges/`.
 `python scripts/build_profile_assets.py` reconstrói ambos a partir das mesmas
 geometrias com Pillow. Montserrat e sua licença OFL estão em `assets/profile/fonts/`.
 As cenas em `assets/profile/themes/` e o avatar padrão `assets/profile/guest.jpg`
@@ -314,11 +327,11 @@ uma simulação da coleção em largura de celular, execute
 python scripts/preview_profile.py --theme midnight --case progress --featured 2 --output scripts/output/midnight.png --collection scripts/output/conquistas.png --challenges scripts/output/insignias.png
 ```
 
-Para simular quatro ideias, participação no servidor de testes e as duas
-edições Legado, e comparar as cinco artes nos três temas, execute
+Para simular quatro ideias, 81 dias no beta e as duas edições Legado,
+gerar a seção de progresso e comparar os quatro níveis nos três temas, execute
 
 ```bash
-python scripts/preview_profile.py --case progress --ideas 4 --beta --legacy --special scripts/output/especiais/insignias.png --output scripts/output/especiais/cartao.png --collection scripts/output/especiais/colecao.png
+python scripts/preview_profile.py --case progress --ideas 4 --beta-days 81 --legacy --special scripts/output/especiais/niveis.png --output scripts/output/especiais/cartao-novo.png --collection scripts/output/especiais/colecao-nova.png --recognitions scripts/output/especiais/progresso.png
 ```
 
 A simulação usa o texto e os anexos do painel real. A tipografia e as quebras de

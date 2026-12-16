@@ -26,17 +26,17 @@ O texto da coleção distingue a ausência de dados do progresso zero.
 | Tesouro da Guilda | Baú de grãos com brasão | XP pessoal e financiamento de expansões |
 | Barista Mestre | Porcelana preta e vapor em forma de coroa | Coleção de participação completa |
 | Idealizador da Hatsu | Lâmpada com filamento de grão de café | Bronze, Prata, Ouro e Diamante com 1, 3, 5 e 10 ideias implementadas |
-| Beta Tester | Frasco violeta com sinal de conferência | Membro atual do servidor de testes |
+| Beta Tester | Frasco com sinal de conferência | Bronze, Prata, Ouro e Diamante com 7, 30, 90 e 180 dias no beta |
 | Legado do Café · 2025 | Xícara rosa e placa de 2025 | Uso da HatsuTech em 2025 |
 | Legado do Café · 2026 | Xícara verde e placa de 2026 | Atividade no Café em 2026 |
 
-Os quatro acabamentos da lâmpada usam uma geometria e o ID de preferência
-`idealizador_da_hatsu`. Os sufixos das artes indicam apenas a variante visual.
+A lâmpada e o frasco têm quatro acabamentos cada. Os IDs de preferência são
+`idealizador_da_hatsu` e `beta_tester`. Os sufixos indicam a variante visual.
 As duas edições Legado compartilham a mesma geometria. Os dígitos são traçados como
 vetores, sem depender de fontes instaladas. A coleção só exibe edições obtidas.
 
 Edite as geometrias de 64 unidades em `scripts/build_profile_assets.py`.
-Execute `python scripts/build_profile_assets.py` para reconstruir os 22 SVGs e
+Execute `python scripts/build_profile_assets.py` para reconstruir os 25 SVGs e
 seus PNGs transparentes de 256 px. Os dois formatos usam os mesmos caminhos.
 O bot usa os PNGs empacotados, sem motor SVG na hospedagem.
 

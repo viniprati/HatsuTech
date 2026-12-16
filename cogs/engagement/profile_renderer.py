@@ -165,7 +165,7 @@ def _badge_image(aid, state):
             "presenca_marcante": 176, "criador_da_hatsu": 186, "campeao_de_eventos": 184,
             "triplice_coroa": 184, "casa_sempre_aberta": 162,
             "tesouro_da_guilda": 172, "barista_mestre": 172,
-            **dict.fromkeys(SPECIAL_ART, 180), "beta_tester": 172,
+            **{key: 172 if key.startswith("beta_tester") else 180 for key in SPECIAL_ART},
         }.get(aid, 178 if aid in LEGACY_NAMES else 196)
         pin = icon.resize((side, side), Image.Resampling.LANCZOS)
         icon = _brass_frame().copy()

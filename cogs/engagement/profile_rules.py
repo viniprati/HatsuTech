@@ -246,7 +246,7 @@ def build_profile(
     special = []
     if is_main:
         ideas = idea_badge(idea_count if db_ok else None)
-        special = [ideas, beta_badge(facts.get("beta_member"), facts.get("beta_stale", False))]
+        special = [ideas, beta_badge(facts.get("beta"))]
         if ideas["unlocked"] and not _earned(profile_doc, IDEALIZADOR):
             newly_unlocked.append(IDEALIZADOR)
 

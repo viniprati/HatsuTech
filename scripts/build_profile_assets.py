@@ -25,7 +25,13 @@ IDEA_METALS = {
     "idealizador_da_hatsu_ouro": ("#FFD643", "#EB881B", "#FFF5A3"),
     "idealizador_da_hatsu_diamante": ("#62E6FA", "#387BD9", "#CAFFF9"),
 }
-SPECIAL_ART = (*IDEA_METALS, "beta_tester")
+BETA_METALS = {
+    "beta_tester": ("#F4A16C", "#A04435", "#FFC78D"),
+    "beta_tester_prata": ("#D2DDF4", "#7881A9", "#EAF8FF"),
+    "beta_tester_ouro": ("#FFDA55", "#EC8317", "#FFF19C"),
+    "beta_tester_diamante": ("#6AEAFE", "#2676D9", "#ABFFF3"),
+}
+SPECIAL_ART = (*IDEA_METALS, *BETA_METALS)
 
 
 def star(x, y, r):
@@ -78,21 +84,30 @@ def geometry(aid):
         if aid.endswith(("ouro", "diamante")):
             shape(GLINT, (47, 5), (49, 10), (54, 12), (49, 14), (47, 19),
                   (45, 14), (40, 12), (45, 10), width=1.8)
-    elif aid == "beta_tester":
-        # Laboratory flask with a contrasting approval check.
+    elif aid in BETA_METALS:
+        # The enamel in the flask tracks the metal of the idea pin.
+        metal, shade, light = BETA_METALS[aid]
         shape("#C9F9FF", (24, 11), (40, 11), (40, 24), (55, 47),
               (61, 57, 49, 57), (15, 57), (3, 57, 9, 47), (24, 24))
         paint("#75C8EB", (36, 12), (38.5, 12), (38.5, 25),
               (53, 46), (48, 49), (34, 26))
-        shape(VIOLET, (20, 33), (28, 28, 35, 33), (40, 36, 46, 33), (55, 47),
+        shape(metal, (20, 33), (28, 28, 35, 33), (40, 36, 46, 33), (55, 47),
               (61, 57, 49, 57), (15, 57), (3, 57, 9, 47), width=2.6)
-        paint("#754AC4", (10, 50), (38, 57, 47, 38), (54, 49),
+        paint(shade, (10, 50), (38, 57, 47, 38), (54, 49),
               (58, 56, 47, 55.5), (15, 55.5), (8, 55, 10, 50))
-        shape(MINT, (23, 6), (41, 6), (47, 6, 44, 13), (20, 13), (17, 6, 23, 6))
+        if aid.endswith("diamante"):
+            paint(light, (12, 47), (21, 34), (28, 33), (22, 42))
+            paint("#A79BFF", (33, 55), (47, 45), (52, 54))
+            paint("#368EFF", (44, 55), (48, 44), (54, 51), (52, 55))
+        shape(metal, (23, 6), (41, 6), (47, 6, 44, 13), (20, 13), (17, 6, 23, 6))
         line((24, 9.5), (31, 9.5), color=GLINT, width=2)
         line((28, 18), (28, 23), color=GLINT, width=2.8)
         for x, y, r in ((13, 22, 4), (51, 23, 3)):
-            shape(MINT, (x-r, y), (x-r, y-r, x, y-r), (x+r, y-r, x+r, y),
+            if x == 51 and aid.endswith(("ouro", "diamante")):
+                shape(GLINT, (51, 13), (53, 19), (58, 21), (53, 23),
+                      (51, 29), (49, 23), (44, 21), (49, 19), width=1.8)
+                continue
+            shape(light, (x-r, y), (x-r, y-r, x, y-r), (x+r, y-r, x+r, y),
                   (x+r, y+r, x, y+r), (x-r, y+r, x-r, y), width=2.2)
         tick = [(22, 42), (29, 49), (42, 36)]
         line(*tick, width=8)

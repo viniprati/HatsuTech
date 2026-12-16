@@ -31,7 +31,7 @@ def badge_status(badge, featured):
             return "featured", prefix + "Desbloqueada · Em destaque"
         return "unlocked", prefix + "Desbloqueada"
     if not badge["available"]:
-        return "locked", "Dados indisponíveis"
+        return "locked", detail or "Dados indisponíveis"
     if badge["id"] not in BADGE_SPECS:
         return "locked", prefix + "Bloqueada"
     kind = BADGE_SPECS[badge["id"]][1]
@@ -137,6 +137,7 @@ class FeaturedModal(discord.ui.Modal, title="Destacar insígnias"):
         super().__init__(timeout=120)
         self.panel = panel
         self.names = _unlocked(panel.profile)
+        self.beta_join = next((b["joined_at"] for b in panel.profile.get("special", []) if b["id"] == BETA), None)
         current = [aid for aid in panel.profile.get("featured", []) if aid in self.names]
         names = ", ".join(self.names[aid] for aid in current) or "Nenhuma insígnia"
         self.add_item(discord.ui.TextDisplay(
@@ -172,18 +173,30 @@ class FeaturedModal(discord.ui.Modal, title="Destacar insígnias"):
             )
         # A modal opened from a public card must never edit that message.
         await it.response.defer(ephemeral=True, thinking=True)
+
+        async def save():
+            return await asyncio.to_thread(
+                self.panel.cog.profiles.save_settings, self.panel.guild_id, self.panel.owner_id,
+                {"featured": selected},
+            )
+
+        warning = ""
         if BETA in selected:
-            present, _ = await self.panel.cog.beta.resolve(self.panel.owner_id)
-            if present is False:
+            async with self.panel.cog.beta.verified(self.panel.owner_id, member=it.user) as state:
                 self.panel.refresh_beta()
-                return await it.edit_original_response(
-                    content="Beta Tester não está disponível. Nada foi salvo. Reabra **Destacar insígnias**.",
-                    allowed_mentions=discord.AllowedMentions.none(),
-                )
-        saved = await asyncio.to_thread(
-            self.panel.cog.profiles.save_settings, self.panel.guild_id, self.panel.owner_id,
-            {"featured": selected},
-        )
+                if not state.eligible or state.joined_at != self.beta_join:
+                    reason = ("Verificação do beta indisponível." if state.stale else
+                              "Sua participação no beta mudou.")
+                    return await it.edit_original_response(
+                        content=f"{reason} Nada foi salvo. Reabra **Destacar insígnias**.",
+                        allowed_mentions=discord.AllowedMentions.none(),
+                    )
+                if state.stale:
+                    warning = "\nVerificação do beta indisponível. Vale a última confirmação."
+                self.names[BETA] = beta_badge(state)["name"]
+                saved = await save()
+        else:
+            saved = await save()
         if saved:
             self.panel.profile["featured"] = selected
             names = ", ".join(self.names[aid] for aid in selected)
@@ -191,7 +204,7 @@ class FeaturedModal(discord.ui.Modal, title="Destacar insígnias"):
             message += "\nUse `/perfil` para ver o novo cartão."
         else:
             message = "Não consegui salvar os destaques. Abra **Destacar insígnias** para tentar de novo."
-        await it.edit_original_response(content=message, allowed_mentions=discord.AllowedMentions.none())
+        await it.edit_original_response(content=message + warning, allowed_mentions=discord.AllowedMentions.none())
 
 
 class ProfileView(discord.ui.View):
@@ -201,12 +214,14 @@ class ProfileView(discord.ui.View):
 
     def refresh_beta(self):
         """Reflect a join or leave received while the private controls were open."""
-        present = self.cog.beta.recent.get(self.owner_id)
-        if present is None:
+        state = self.cog.beta.recent.get(self.owner_id)
+        if state is None:
             return
         for index, badge in enumerate(self.profile.get("special", [])):
-            if badge["id"] == BETA and (not badge["available"] or badge["unlocked"] != present):
-                self.profile["special"][index] = beta_badge(present)
+            if badge["id"] == BETA:
+                if not state.eligible or state.joined_at != badge["joined_at"]:
+                    self.profile["featured"] = [aid for aid in self.profile["featured"] if aid != BETA]
+                self.profile["special"][index] = beta_badge(state)
 
     async def interaction_check(self, it: discord.Interaction) -> bool:
         if it.user.id == self.owner_id and it.guild_id == self.guild_id:
@@ -283,7 +298,7 @@ async def execute(cog, it: discord.Interaction, *, tema=None, sobre=None, public
         await it.response.defer(ephemeral=not publico, thinking=True)
         try:
             facts = member_facts(it.user)
-            facts["beta_member"], facts["beta_stale"] = await cog.beta.resolve(it.user.id, source_guild=it.guild.id)
+            facts["beta"] = await cog.beta.resolve(it.user.id, member=it.user)
             profile = await asyncio.to_thread(cog.profiles.read_profile, facts, request_id)
             if sobre is not None or theme is not None:
                 # Normalize settings using the same rules as profile reads.
@@ -319,6 +334,13 @@ async def execute(cog, it: discord.Interaction, *, tema=None, sobre=None, public
                 content = "Alguns dados estão indisponíveis agora. Tente novamente mais tarde para atualizar suas estatísticas."
             elif not profile.get("persistence_available", True):
                 content = "Cartão atualizado; não consegui salvar novos desbloqueios agora. Consulte novamente mais tarde."
+            warning = None
+            if facts["beta"].stale:
+                warning = "Verificação do beta indisponível."
+                if facts["beta"].present is not None:
+                    warning += " Vale a última confirmação."
+                if not publico:
+                    content = f"{content}\n{warning}" if content else warning
             await it.edit_original_response(
                 content=content, attachments=[discord.File(
                     io.BytesIO(png), filename="perfil-animes-cafe.png", description=profile_description(profile),
@@ -326,6 +348,11 @@ async def execute(cog, it: discord.Interaction, *, tema=None, sobre=None, public
                 view=ProfileView(cog, it.user.id, it.guild.id, profile),
                 allowed_mentions=discord.AllowedMentions.none(),
             )
+            if publico and warning:
+                try:
+                    await it.followup.send(warning, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+                except discord.HTTPException as error:
+                    log.info("profile_beta_notice_failed request_id=%s error_type=%s", request_id, type(error).__name__)
             log.info("profile_rendered request_id=%s elapsed_ms=%s data_available=%s",
                      request_id, round((time.monotonic() - started) * 1000), profile["data_available"])
         except (discord.Forbidden, discord.NotFound, discord.HTTPException) as error:
