@@ -27,7 +27,7 @@ ACHIEVEMENTS = (
     ("lenda_do_cafe", "Lenda do Café", "Complete 365 dias desde a sua entrada no servidor.", 365.0, "days"),
     ("cafeinado", "Cafeinado", "Acumule 10.000 pontos no ranking de chat.", 10_000.0, "chat"),
     ("voz_do_cafe", "Voz do Café", "Alcance 100 h no ranking de voz, incluindo bônus.", 100.0, "voice_hours"),
-    ("criador_da_hatsu", "Criador da Hatsu", "Exclusiva da conta do criador da Hatsu.", 1.0, "owner"),
+    ("criador_da_hatsu", "Criador da Hatsu", "Reservada ao criador. Não conta para Barista Mestre.", 1.0, "owner"),
     ("maratonista", "Maratonista", "Alcance 1.000 h no ranking de voz, incluindo bônus.", 1_000.0, "voice_hours"),
     ("primeiro_gole", "Primeiro Gole", "Registre um ponto no chat ou tempo no ranking de voz.", 1.0, "participation"),
     ("presenca_marcante", "Presença Marcante", "Participe por 7 dias distintos no lobby ou em voz.", 7.0, "active_days"),
@@ -36,7 +36,7 @@ ACHIEVEMENTS = (
     ("apoiador_do_cafe", "Apoiador do Café", "Mantenha a tag visível, um boost ou o cargo Apoiador.", 1.0, "supporter"),
     ("tesouro_da_guilda", "Tesouro da Guilda", "Some 10.000 XP e ajude a pagar 2 expansões de vagas na mesma guilda.", 10_000, "team_xp"),
     ("barista_mestre", "Barista Mestre",
-     f"Reúna as {len(BARISTA_IDS)} regulares de participação. Criador da Hatsu fica de fora.", len(BARISTA_IDS), "master"),
+     f"Reúna as {len(BARISTA_IDS)} insígnias de participação.", len(BARISTA_IDS), "master"),
 )
 ACHIEVEMENT_IDS = tuple(item[0] for item in ACHIEVEMENTS)
 

@@ -225,6 +225,10 @@ class ProfileCommandTests(unittest.IsolatedAsyncioTestCase):
                 for badge in panel.profile["achievements"] + panel.profile["triumphs"]:
                     self.assertEqual(text.count(f"**{badge['name']}**"), 1)
                 if case == "empty":
+                    goals, exclusive = text.split("### Exclusiva\n")
+                    self.assertNotIn("**Criador da Hatsu**", goals)
+                    self.assertTrue(exclusive.startswith("**Criador da Hatsu**"))
+                    self.assertIn("Não conta para Barista Mestre.", exclusive)
                     self.assertIn("0 de 2 edições", text)
                     self.assertIn("0 de 10 insígnias", text)
                     self.assertIn("0 de 10.000 pontos", text)
@@ -234,6 +238,8 @@ class ProfileCommandTests(unittest.IsolatedAsyncioTestCase):
                     self.assertIn("**770,5 de 1.000 h** · Bloqueada", text)
                     self.assertLess(text.index("Maratonista"), text.index("Presença Marcante"))
                 if case == "full":
+                    self.assertNotIn("### Exclusiva", text)
+                    self.assertIn("**Criador da Hatsu**", text.split("### Suas insígnias")[1])
                     self.assertIn("0 de 2 edições", text)
                     self.assertNotIn("Para desbloquear", text)
                     self.assertNotIn("Dados indisponíveis", text)

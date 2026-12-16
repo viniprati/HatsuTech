@@ -5,6 +5,11 @@ arquivo. O projeto segue [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Em **Ver conquistas**, Criador da Hatsu aparece em **Exclusiva** para os
+  demais membros. Barista Mestre continua exigindo só as dez insígnias de participação.
+
 ## [1.6.0] - 2026-12-16
 
 ### Added
