@@ -290,6 +290,37 @@ obter as três. O total **X de 12** considera só as conquistas regulares, inclu
 no texto alternativo. As edições usam os IDs `legado_do_cafe_2025`,
 `legado_do_cafe_2026` e `legado_do_cafe_2027`.
 
+### Como conceder 2026 em lote
+
+Depois de instalar a versão 1.7.0, sincronize os comandos do Discord com
+`!sync` no Animes Café. Só as contas listadas em `ADMIN_AUDIT_DM_USER_IDS`
+podem executar a sincronização de Legado no servidor principal. O cargo de
+eventos e a permissão de administrador, por si sós, não concedem acesso.
+
+| Comando | Resultado privado |
+| --- | --- |
+| `/sync_2026 simular:True` | Conta as evidências e mostra quantas contas já têm a edição e quantas a receberiam. Não altera perfis. |
+| `/sync_2026` | Grava as concessões que faltam e mostra quantas foram confirmadas. |
+
+A simulação é opcional. Cada execução recalcula os totais com as mesmas
+fontes de 2026 usadas pelo `/perfil`, incluindo a lista privada da instalação.
+As fontes podem mudar entre execuções. O comando deduplica por conta,
+ignora bots conhecidos pelo servidor e inclui quem não tem perfil ou já
+saiu do Café. Não consulta a permanência individual no Discord, não envia DMs
+e não mostra nomes ou IDs.
+
+O comando cria os perfis necessários e grava apenas a insígnia de 2026.
+Mantém a primeira data confirmada, os destaques, a bio, o tema e as demais
+conquistas. O `/perfil` continua concedendo edições individuais e avaliando o
+Guardião do Legado na próxima consulta. Uma conta já premiada que perdeu
+sua evidência histórica mantém a insígnia, mas fica fora dos totais desta busca.
+
+O bot lê as fontes antes de gravar e usa transações MongoDB em lotes de até
+250 contas. Uma interrupção pode deixar lotes anteriores confirmados. Repita
+o comando para concluir sem duplicar concessões. Perfis com identidade
+incompatível ou dados inválidos de concessão são preservados e contabilizados
+como inconsistentes. A mesma instância não inicia duas sincronizações simultâneas.
+
 ### Onde colar os IDs
 
 Na raiz que contém `main.py`, crie a pasta `private` e os arquivos abaixo se

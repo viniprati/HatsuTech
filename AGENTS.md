@@ -85,12 +85,13 @@ Without an explicit test port or `HATSUTECH_TEST_MONGO_URI` (loopback only), the
 integration tests are skipped. CI starts the local replica and runs both suites.
 These tests cover guild treasury operations, slot donations, paid guild and VIP
 slot upgrades, regular and triumphant profile awards, saved highlights,
-Legacy anniversary rollover in São Paulo, concurrent idea registration with
+Legacy anniversary rollover in São Paulo, previewing and repeating the
+2026 Legacy backfill across batches, concurrent idea registration with
 and without a reference, Beta Tester tenure and revocation, attendance, automatic and
 manual event finals including ties and concurrent retries, and monthly chat
 rollover.
 Unit tests also cover VIP capacity alerts, deduplication and the separate
-permissions for event winners and implemented ideas.
+permissions for event winners, implemented ideas and the 2026 Legacy backfill.
 
 When tests, linting or type checking are added later, update this file and the
 CI workflow.

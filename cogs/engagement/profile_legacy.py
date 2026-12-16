@@ -39,6 +39,16 @@ def guardian_level(editions: int) -> dict:
             "art": GUARDIAN_ART[level - 1], "detail": detail}
 
 
+def listed_ids(year: int):
+    """Stream the optional supplement. Leave read errors visible to bulk callers."""
+    try:
+        with (PRIVATE / f"legado-{year}.txt").open(encoding="utf-8-sig") as entries:
+            for line in entries:
+                yield line.strip()
+    except FileNotFoundError:
+        return
+
+
 def listed_years(user_id: str) -> set[int]:
     """Check only this member, on the worker thread. Never log the file contents."""
     if not user_id.isascii() or not user_id.isdecimal() or len(user_id) > 20 or not 0 < int(user_id) < 2**64:
@@ -46,11 +56,8 @@ def listed_years(user_id: str) -> set[int]:
     years = set()
     for year in LEGACY:
         try:
-            with (PRIVATE / f"legado-{year}.txt").open(encoding="utf-8-sig") as entries:
-                if any(line.strip() == user_id for line in entries):
-                    years.add(year)
-        except FileNotFoundError:
-            pass  # An unconfigured installation has no manual grants.
+            if user_id in listed_ids(year):
+                years.add(year)
         except (OSError, UnicodeError):
             log.warning("profile_legacy_list_unavailable year=%s", year)
     return years
