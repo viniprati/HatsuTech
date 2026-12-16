@@ -5,6 +5,24 @@ arquivo. O projeto segue [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-16
+
+### Added
+
+- **Idealizador da Hatsu** evolui com 1, 3, 5 e 10 ideias aprovadas e implementadas.
+  O comando privado `/ideia_implementada` permite às contas autorizadas registrar
+  o autor e a ideia. Cada referência vale um ponto, mesmo em envios simultâneos.
+- **Beta Tester** evolui após 7, 30, 90 e 180 dias completos desde a última
+  entrada no servidor de testes. Uma saída confirmada remove a insígnia e o
+  destaque. Se o Discord falhar, o perfil mantém a última confirmação.
+
+### Changed
+
+- **Ver conquistas** mostra o nível e o progresso dos dois reconhecimentos
+  especiais. Ambos podem ocupar uma das três vagas de destaque e mantêm a
+  seleção ao evoluir. As 15 conquistas regulares e a meta de Barista Mestre
+  permanecem iguais.
+
 ## [1.3.1] - 2026-12-15
 
 ### Added
@@ -157,3 +175,4 @@ Primeira versao de codigo formalmente identificada e publicada na branch
 [1.2.1]: https://github.com/viniprati/HatsuTech/compare/99210aa...b433ba7
 [1.3.0]: https://github.com/viniprati/HatsuTech/compare/fa64347...2e0c8fd
 [1.3.1]: https://github.com/viniprati/HatsuTech/compare/e777e25...62e81c4
+[1.4.0]: https://github.com/viniprati/HatsuTech/compare/1b970ca...e850d18
