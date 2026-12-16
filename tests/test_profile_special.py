@@ -170,8 +170,8 @@ class StaffIdeaTests(unittest.IsolatedAsyncioTestCase):
             for phrase in ("+1 ponto", "<@99>", "#12", "Filtro", label):
                 self.assertIn(phrase, text)
 
-    async def test_admin_and_full_access_role_cannot_bypass_id_check(self):
-        self.it.user.roles = [SimpleNamespace(id=FULL_ACCESS_ROLE_ID)]
+    async def test_admin_full_access_and_events_roles_cannot_bypass_idea_id_check(self):
+        self.it.user.roles = [SimpleNamespace(id=FULL_ACCESS_ROLE_ID), SimpleNamespace(id=1275958325665599571)]
         with patch.object(register, "register_idea") as write:
             for admin in (True, False):
                 self.it.user.guild_permissions.administrator = admin

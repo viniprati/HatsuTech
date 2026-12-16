@@ -29,7 +29,7 @@ from cogs.engagement.profile_beta import BETA_GUILD_ID, BetaMembership
 from cogs.engagement.profile_ideas import register_idea
 from cogs.engagement.profile_special import BETA, IDEALIZADOR
 from cogs.engagement.profile_progress import BARISTA_IDS
-from cogs.ranks.event_final import close_event
+from cogs.ranks.event_final import close_event, register_manual_win
 from cogs.ranks.monthly_chat import close_previous_month, monthly_leaders
 from utils import build_update_pipeline, get_brt_keys
 
@@ -585,6 +585,61 @@ class ProfileEvidenceIntegrationTests(LocalMongoTestCase):
         self.assertEqual(self.db.guild_contributions.find_one({"user_id": "2"})["xp"], 10000)
         self.assertFalse(self.read()["newly_unlocked"])
         self.assertEqual(earned, self.db.member_profiles.find_one({"_id": key})["earned"])
+
+    def test_manual_final_concurrent_replays_ties_and_mode_conflict(self):
+        contenders = [2, 3] * 6
+        ready = Barrier(len(contenders), timeout=10)
+
+        def submit(index):
+            ready.wait()
+            title = ("  Copa  do Café 2026 ", "COPA DO CAFE 2026")[index % 2]
+            return register_manual_win(contenders[index], title, "config", 50 + index)
+
+        with ThreadPoolExecutor(max_workers=len(contenders)) as executor:
+            receipts = list(executor.map(submit, range(len(contenders))))
+        self.assertEqual(sum(r.added for r in receipts), 2)
+        self.assertTrue(all(r.awarded for r in receipts))
+        self.assertEqual(self.db.profile_finals.count_documents({}), 1)
+        final = self.db.profile_finals.find_one()
+        self.assertCountEqual(final["winners"], ["2", "3"])
+        self.assertEqual(set(final["confirmations"]), {"2", "3"})
+        for uid in (2, 3):
+            goal = self.read(uid)["achievements"][-5]
+            self.assertEqual((goal["current"], goal["secondary"]), (1, 1))
+        self.assertFalse(register_manual_win(2, "Copa do Café 2026", "config", 99).added)
+        with self.assertRaises(ValueError):
+            register_manual_win(4, "Copa do Café 2026", "config2", 99)
+        self.assertEqual(self.db.profile_finals.find_one(), final)
+        self.assertIsNone(self.db.member_profiles.find_one({"_id": f"{self.server}:4"}))
+
+    def test_manual_final_shares_real_progress_preserves_first_award_and_active_score(self):
+        profile_service.ProfileService.save_settings(self.server, 2, {"featured": ["primeiro_gole"]})
+        key = {"_id": f"{self.server}:2"}
+        query = {"_id": "config", "active": True}
+        event = {**query, "edition_id": "auto", "current_scores": {"2": 10}}
+        self.db.evento_data.insert_one(event.copy())
+        self.assertTrue(register_manual_win(2, "Natal 2025", "config", 41).added)
+        self.assertEqual(self.db.evento_data.find_one(), event)
+        first = self.db.member_profiles.find_one(key)["earned"]["campeao_de_eventos"]
+        self.assertTrue(close_event(database.event_col, query, self.server))
+        self.assertFalse(self.read()["achievements"][-5]["unlocked"])
+        self.assertTrue(register_manual_win(2, "Natal 2026", "config2", 42).added)
+        current = self.read()
+        triple = current["achievements"][-5]
+        self.assertEqual((triple["current"], triple["secondary"]), (3, 2))
+        self.assertIn("triplice_coroa", current["newly_unlocked"])
+        self.assertNotIn("triplice_coroa", self.read()["newly_unlocked"])
+        saved = self.db.member_profiles.find_one(key)
+        self.assertEqual(saved["earned"]["campeao_de_eventos"], first)
+        self.assertEqual(saved["featured"], ["primeiro_gole"])
+
+    def test_manual_final_recovers_from_interrupted_profile_write(self):
+        with patch("cogs.ranks.event_final.save_event_champion", return_value=False):
+            receipt = register_manual_win(2, "Torneio 2026", "config", 41)
+        self.assertFalse(receipt.awarded)
+        self.assertIn("campeao_de_eventos", self.read()["newly_unlocked"])
+        self.assertNotIn("campeao_de_eventos", self.read()["newly_unlocked"])
+        self.assertEqual(self.read()["achievements"][-5]["current"], 1)
 
     def test_event_finals_stable_across_replay_and_overwrite(self):
         events = database.event_col

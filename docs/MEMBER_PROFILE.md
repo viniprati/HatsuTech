@@ -69,6 +69,43 @@ e a cada cinco minutos, inclusive para quem atravessa a meia-noite conectado.
 O processo mantém um cache dos dias já gravados. As gravações usam conjuntos
 de datas em `America/Sao_Paulo` para que voz e chat no mesmo dia contem uma vez.
 
+### Como conceder Campeão de Eventos
+
+O bot já registra os vencedores ao encerrar os eventos do lobby e do segundo
+canal. Use `/campeao_evento` no Animes Café para **resultados finais confirmados
+que ficaram fora do placar automático**. Podem registrar vencedores as contas
+de `ADMIN_AUDIT_DM_USER_IDS` ou quem tiver o cargo **Equipe de Eventos**
+(`1275958325665599571`) no Animes Café. A permissão de administrador e o cargo
+de acesso total, por si sós, não autorizam essa concessão. O comando aceita
+membros humanos do servidor e responde em particular. O cargo de eventos
+não concede acesso a `/ideia_implementada`.
+
+Para um vencedor da modalidade Lobby, use o nome da edição com o ano ou a data.
+
+```text
+/campeao_evento membro:@Membro evento:Torneio de Natal 2026
+```
+
+Para a outra modalidade, selecione **Evento 2** no campo opcional `modalidade`.
+
+```text
+/campeao_evento membro:@Membro evento:Copa de Inverno 2026 modalidade:Evento 2
+```
+
+- Use o mesmo nome de edição se precisar repetir o registro. Maiúsculas,
+  acentos e espaços extras são equivalentes. A primeira confirmação fixa
+  a modalidade. Em caso de empate, repita a mesma edição e modalidade para
+  cada vencedor. Cada pessoa recebe uma vitória naquela edição.
+- Uma edição seguinte precisa de um nome distinto. Evite lançar um evento
+  automático pelo nome, pois o placar automático identifica edições pelo ID
+  da interação, sem um nome que o bot possa comparar com o registro manual.
+- A vitória concede **Campeão de Eventos** e conta para **Tríplice Coroa** no
+  próximo `/perfil`. O comando preserva a primeira data de concessão, os destaques
+  e o placar em andamento. Se a edição for salva e a atualização da ficha falhar,
+  o perfil recupera a vitória a partir do resultado final.
+- O registro fica em `profile_finals` com a edição, modalidade, vencedores e
+  confirmação de cada vencedor. O perfil não divulga o responsável pelo registro.
+
 ### Fontes e cobertura dos desafios
 
 **Tríplice Coroa** usa as modalidades de evento do lobby (`config`) e do
@@ -78,7 +115,8 @@ dentro da modalidade. A partir desta versão o ID da interação que iniciou o
 evento identifica a edição. Uma edição em andamento durante a atualização
 recebe um ID no encerramento atômico. O fechamento manual e a expiração
 guardam os vencedores em `profile_finals` e preservam o resultado anterior
-antes de substituí-lo. A chave inclui servidor, modalidade e edição.
+antes de substituí-lo. A chave automática inclui servidor, modalidade e edição.
+Para `/campeao_evento`, a chave reúne o servidor e o nome normalizado da edição.
 Placar em andamento, vitórias já sobrescritas e a data de Campeão de Eventos
 sozinhos não comprovam edições adicionais.
 

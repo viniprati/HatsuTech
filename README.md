@@ -2,7 +2,7 @@
 
 HatsuTech is a Discord bot built for the Animes Cafe community.
 
-Current version: `1.4.0`. See [CHANGELOG.md](CHANGELOG.md)
+Current version: `1.5.0`. See [CHANGELOG.md](CHANGELOG.md)
 for the version history.
 
 The project brings together moderation, engagement, internal economy, ranks,
@@ -34,7 +34,10 @@ two special recognitions and earned Legacy editions, or let you feature up to th
 on future cards. All settings belong to the requesting member and server.
 
 Only accounts listed in `ADMIN_AUDIT_DM_USER_IDS` can credit an approved
-idea after implementation with `/ideia_implementada` in Animes Café.
+idea with `/ideia_implementada`. These accounts and members with the
+Equipe de Eventos role can use `/campeao_evento` in Animes Café to record
+winners of completed events outside the automatic scoreboard. Each edition
+counts once per winner.
 Beta Tester uses the most recent test-server join time and upgrades after
 7, 30, 90 and 180 full days. A confirmed departure removes its saved highlight.
 

@@ -469,6 +469,23 @@ class RankSystem(commands.Cog):
 
         await execute(self, it, canal, duracao)
 
+    @app_commands.command(name="campeao_evento", description="Registre um vencedor de uma edição encerrada sem placar automático.")
+    @app_commands.guild_only()
+    @app_commands.describe(
+        membro="Vencedor confirmado. Em caso de empate, registre cada vencedor na mesma edição.",
+        evento="Nome único da edição, com ano ou data. Exemplo: Torneio de Natal 2026",
+        modalidade="Modalidade para a Tríplice Coroa. O padrão é Lobby.",
+    )
+    @app_commands.choices(modalidade=[
+        Choice(name="Lobby", value="config"),
+        Choice(name="Evento 2", value="config2"),
+    ])
+    async def campeao_evento(self, it: discord.Interaction, membro: discord.Member,
+                             evento: app_commands.Range[str, 1, 100], modalidade: Choice[str] = None):
+        from .commands.campeao_evento_command import execute
+
+        await execute(it, membro, evento, modalidade.value if modalidade else "config")
+
     @app_commands.command(name="evento_encerrar", description="Encerra o evento atual.")
     @check_owner_or_perm(administrator=True)
     async def evento_encerrar(self, it):

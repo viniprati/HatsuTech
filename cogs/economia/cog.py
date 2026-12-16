@@ -13,6 +13,7 @@ from discord.ext import commands, tasks
 from pymongo import ReturnDocument
 
 from admin_audit import send_admin_audit_dm
+from config import EVENTS_TEAM_ROLE_ID
 from database import (
     eco_admin_logs_col,
     eco_limits_col,
@@ -42,7 +43,6 @@ except ImportError:
 
 SERVER_OWNER_FIXED_ID = 459064218088374293
 ECONOMY_EARN_CHANNEL_IDS = {CHAT_COUNT_CHANNEL_ID}
-EVENTS_TEAM_ROLE_ID = 1275958325665599571
 
 log = logging.getLogger(__name__)
 
