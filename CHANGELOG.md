@@ -5,6 +5,17 @@ arquivo. O projeto segue [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-16
+
+### Added
+
+- `/sync_2026` concede o Legado do Café às contas com atividade comprovada em
+  2026, mesmo sem perfil anterior. O comando é exclusivo das contas de auditoria
+  no Animes Café e retorna totais privados. A opção `simular:True` permite
+  conferir o alcance antes da concessão.
+- O processamento em lotes preserva datas e preferências. Repetir o comando
+  só concede as insígnias pendentes. O fluxo individual do `/perfil` continua ativo.
+
 ### Changed
 
 - Em **Ver conquistas**, Criador da Hatsu aparece em **Exclusiva** para os
@@ -211,3 +222,4 @@ Primeira versao de codigo formalmente identificada e publicada na branch
 [1.4.0]: https://github.com/viniprati/HatsuTech/compare/1b970ca...e850d18
 [1.5.0]: https://github.com/viniprati/HatsuTech/compare/0caa80c...8d8832e
 [1.6.0]: https://github.com/viniprati/HatsuTech/compare/23f1c1a...b6ccca7
+[1.7.0]: https://github.com/viniprati/HatsuTech/compare/553e01e...v1.7.0
