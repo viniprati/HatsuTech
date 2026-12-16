@@ -11,8 +11,8 @@ import warnings
 
 from PIL import Image, ImageDraw, ImageFont, ImageOps, UnidentifiedImageError
 
-from .profile_legacy import LEGACY
-from .profile_rules import ACHIEVEMENTS
+from .profile_legacy import GUARDIAN, GUARDIAN_ART, LEGACY
+from .profile_rules import ACHIEVEMENTS, TRIUMPHS
 from .profile_special import SPECIAL_ART
 
 log = logging.getLogger(__name__)
@@ -20,8 +20,10 @@ ASSETS = Path(__file__).resolve().parents[2] / "assets/profile"
 BADGE_DIR = ASSETS / "badges"
 FONT_DIR = ASSETS / "fonts"
 BADGE_SPECS = {aid: (name, kind, description) for aid, name, description, _, kind in ACHIEVEMENTS}
+TRIUMPH_SPECS = {aid: (name, kind, description) for aid, name, description, _, kind in TRIUMPHS}
 LEGACY_NAMES = {aid: name for aid, name, _ in LEGACY.values()}
-PIN_NAMES = {**{aid: spec[0] for aid, spec in BADGE_SPECS.items()}, **LEGACY_NAMES, **SPECIAL_ART}
+PIN_NAMES = {**{aid: spec[0] for aid, spec in (BADGE_SPECS | TRIUMPH_SPECS).items()}, **LEGACY_NAMES, **SPECIAL_ART}
+PIN_NAMES.update({art: f"Guardião do Legado · Nível {i}" for i, art in enumerate(GUARDIAN_ART, 1)})
 PALETTE = {
     "cafe": dict(bg="#103331", panel="#204B46", rule="#47716B", muted="#BEE1D3", accent="#FFD18B"),
     "sakura": dict(bg="#402139", panel="#60344F", rule="#91617D", muted="#F1D0E1", accent="#FFB4CD"),
@@ -163,7 +165,7 @@ def _badge_image(aid, state):
         side = {
             "lenda_do_cafe": 170, "maratonista": 172, "primeiro_gole": 172,
             "presenca_marcante": 176, "criador_da_hatsu": 186, "campeao_de_eventos": 184,
-            "triplice_coroa": 184, "casa_sempre_aberta": 162,
+            "triplice_coroa": 184, "casa_sempre_aberta": 162, **dict.fromkeys(GUARDIAN_ART, 172),
             "tesouro_da_guilda": 172, "barista_mestre": 172,
             **{key: 172 if key.startswith("beta_tester") else 180 for key in SPECIAL_ART},
         }.get(aid, 178 if aid in LEGACY_NAMES else 196)
@@ -230,12 +232,16 @@ def _stats(profile):
 def _awards(profile):
     unlocked = {a["id"] for a in profile.get("achievements", []) if isinstance(a, dict)
                 and a.get("id") in BADGE_SPECS and a.get("unlocked")}
+    triumphs = {a["id"]: a["art"] if a.get("id") == GUARDIAN and a.get("art") in GUARDIAN_ART else a["id"]
+                for a in profile.get("triumphs", []) if isinstance(a, dict)
+                and a.get("id") in TRIUMPH_SPECS and a.get("unlocked")}
     legacy = {a["id"] for a in profile.get("legacy", []) if isinstance(a, dict)
               and a.get("id") in LEGACY_NAMES and a.get("unlocked")}
     special = {b["id"]: b["art"] for b in profile.get("special", [])
                if b.get("unlocked") and b.get("art") in SPECIAL_ART}
-    eligible = unlocked | legacy | special.keys()
-    featured = list(dict.fromkeys(special.get(aid, aid) for aid in profile.get("featured", []) if aid in eligible))[:3]
+    variants = triumphs | special
+    eligible = unlocked | legacy | variants.keys()
+    featured = list(dict.fromkeys(variants.get(aid, aid) for aid in profile.get("featured", []) if aid in eligible))[:3]
     return len(unlocked), featured
 
 
@@ -250,7 +256,7 @@ def profile_description(profile):
         f"{profile.get('display_name', 'Membro')} (@{profile.get('username', '')}). "
         f"{profile.get('server_name', 'Animes Café')} desde {profile.get('joined_label', '')}. "
         f"{profile.get('guild_name', '')}. {profile.get('vip_label', '')}. {profile.get('bio', '')} "
-        f"{stats}. {count} de {len(BADGE_SPECS)} conquistas confirmadas. Em destaque, {names}.", 1000,
+        f"{stats}. {count} de {len(BADGE_SPECS)} conquistas regulares confirmadas. Em destaque, {names}.", 1000,
     )
 
 
@@ -326,7 +332,8 @@ def _highlights(image, draw, profile, colors):
     y = image.height - HIGHLIGHTS_HEIGHT
     title = "Conquistas" if profile.get("data_available", True) else "Confirmadas"
     _text(draw, (206, y+63), title, 36, muted, 327, True, "mm")
-    _text(draw, (206, y+170), f"{count} de {len(BADGE_SPECS)}", 62, accent, 330, True, "mm")
+    _text(draw, (206, y+147), f"{count} de {len(BADGE_SPECS)}", 62, accent, 330, True, "mm")
+    _text(draw, (206, y+211), "regulares", 34, muted, 330, anchor="mm")
     _text(draw, (684, y+63), "Em destaque", 36, muted, 460, True, "mm")
     if featured:
         for i, aid in enumerate(featured):

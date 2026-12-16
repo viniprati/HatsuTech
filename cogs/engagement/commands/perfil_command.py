@@ -12,7 +12,7 @@ import discord
 
 from utils import is_allowed_guild
 from ..profile_renderer import (
-    BADGE_SPECS, MAX_AVATAR_BYTES, _number, _progress, badge_png, format_hours, profile_description,
+    BADGE_SPECS, TRIUMPH_SPECS, MAX_AVATAR_BYTES, _number, _progress, badge_png, format_hours, profile_description,
 )
 from ..profile_service import member_facts
 from ..profile_special import BETA, beta_badge
@@ -20,7 +20,8 @@ from ..profile_special import BETA, beta_badge
 log = logging.getLogger(__name__)
 THEMES = {"cafe": "Café", "sakura": "Sakura", "midnight": "Meia-noite"}
 UNITS = {"days": "dias", "active_days": "dias", "voice_hours": "h", "chat": "pontos", "guild_xp": "XP",
-         "wins": "vitórias", "podiums": "meses", "months": "meses", "team_xp": "XP", "master": "insígnias"}
+         "wins": "vitórias", "podiums": "meses", "months": "meses", "team_xp": "XP", "master": "insígnias",
+         "legacy_editions": "edições"}
 
 
 def badge_status(badge, featured):
@@ -32,9 +33,10 @@ def badge_status(badge, featured):
         return "unlocked", prefix + "Desbloqueada"
     if not badge["available"]:
         return "locked", detail or "Dados indisponíveis"
-    if badge["id"] not in BADGE_SPECS:
+    spec = BADGE_SPECS.get(badge["id"]) or TRIUMPH_SPECS.get(badge["id"])
+    if spec is None:
         return "locked", prefix + "Bloqueada"
-    kind = BADGE_SPECS[badge["id"]][1]
+    kind = spec[1]
     if kind not in UNITS:
         return "locked", "Bloqueada"
     current = badge["current"]
@@ -59,21 +61,23 @@ def _badge_rows(view, group, featured, artwork):
 
 
 def collection_pages(profile):
-    """Keep recognitions and legacy with the final group within Discord's ten-file limit."""
+    """Keep the extra sections together within Discord's ten-file limit."""
     regular = profile["achievements"]
     pages = [regular[i:i + 10] for i in range(0, len(regular), 10)] or [[]]
-    legacy = profile.get("legacy", [])
-    special = profile.get("special", [])
-    if len(pages[-1]) + len(special) + len(legacy) > 10:
-        pages.append([])
-    return [(group, [], []) for group in pages[:-1]] + [(pages[-1], special, legacy)]
+    groups = [[page, [], [], []] for page in pages]
+    for index, key in enumerate(("triumphs", "special", "legacy"), 1):
+        section = profile.get(key, [])
+        if sum(map(len, groups[-1])) + len(section) > 10:
+            groups.append([[], [], [], []])
+        groups[-1][index] = section
+    return [tuple(group) for group in groups]
 
 
 def collection_view(profile, artwork, page=0):
     """Each private message stays within ten attachments and 40 components."""
     featured = profile.get("featured", [])
     view = discord.ui.LayoutView()
-    badges, special, legacy = collection_pages(profile)[page]
+    badges, triumphs, special, legacy = collection_pages(profile)[page]
     earned = [b for b in badges if b["unlocked"]]
     earned.sort(key=lambda b: featured.index(b["id"]) if b["id"] in featured else len(featured))
     goals = [b for b in badges if not b["unlocked"] and b["available"]]
@@ -85,33 +89,36 @@ def collection_view(profile, artwork, page=0):
     if not page:
         count = sum(b["unlocked"] for b in profile["achievements"])
         view.add_item(discord.ui.TextDisplay(
-            f"## Conquistas do Café\n**{count} de {len(BADGE_SPECS)} {total}**"
+            f"## Conquistas do Café\n**{count} de {len(BADGE_SPECS)} regulares {total}**"
         ))
+        for title, group in (("Para desbloquear", goals), ("Suas insígnias", earned), ("Sem dados agora", missing)):
+            if group:
+                view.add_item(discord.ui.Separator())
+                view.add_item(discord.ui.TextDisplay(f"### {title}"))
+                _badge_rows(view, group, featured, artwork)
     elif badges:
-        view.add_item(discord.ui.TextDisplay("## Desafios do Café"))
-    for title, group in (("Para desbloquear", goals), ("Suas insígnias", earned), ("Sem dados agora", missing)):
+        # Avoid extra subheadings on a full page of ten illustrated sections.
+        view.add_item(discord.ui.TextDisplay("## Conquistas regulares · continuação"))
+        _badge_rows(view, goals + earned + missing, featured, artwork)
+    count = sum(b["unlocked"] for b in triumphs)
+    for group, heading in (
+        (triumphs, f"## Conquistas triunfantes\n**{count} de {len(triumphs)} {total}** · Fora da meta de Barista Mestre."),
+        (special, "## Reconhecimentos especiais\nFora do total e da meta de Barista Mestre."),
+        (legacy, "## Legado\nEdições especiais fora do total de conquistas."),
+    ):
         if not group:
             continue
-        view.add_item(discord.ui.Separator())
-        view.add_item(discord.ui.TextDisplay(f"### {title}"))
+        if view.children:
+            view.add_item(discord.ui.Separator())
+        view.add_item(discord.ui.TextDisplay(heading))
         _badge_rows(view, group, featured, artwork)
-    if special:
-        if badges:
-            view.add_item(discord.ui.Separator())
-        view.add_item(discord.ui.TextDisplay("## Reconhecimentos especiais\nFora do total e da meta de Barista Mestre."))
-        _badge_rows(view, special, featured, artwork)
-    if legacy:
-        if badges or special:
-            view.add_item(discord.ui.Separator())
-        view.add_item(discord.ui.TextDisplay("## Legado\nEdições especiais fora do total de conquistas."))
-        _badge_rows(view, legacy, featured, artwork)
     return view
 
 
 def _collection_files(profile, page=0):
     files = []
-    badges, special, legacy = collection_pages(profile)[page]
-    for badge in (*badges, *special, *legacy):
+    badges, triumphs, special, legacy = collection_pages(profile)[page]
+    for badge in (*badges, *triumphs, *special, *legacy):
         aid = badge["id"]
         state, _ = badge_status(badge, profile.get("featured", []))
         files.append(discord.File(io.BytesIO(badge_png(badge.get("art", aid), state)), filename=f"{aid}.png"))
@@ -119,7 +126,7 @@ def _collection_files(profile, page=0):
 
 
 def _unlocked(profile):
-    return {b["id"]: b["name"] for group in ("achievements", "special", "legacy")
+    return {b["id"]: b["name"] for group in ("achievements", "triumphs", "special", "legacy")
             for b in profile.get(group, []) if b["unlocked"]}
 
 
@@ -146,7 +153,8 @@ class FeaturedModal(discord.ui.Modal, title="Destacar insígnias"):
             "Cartões já enviados ficam como estão."
         ))
         # Present the saved order first so submitting without changes preserves it.
-        options = [discord.SelectOption(label=self.names[aid], value=aid, default=aid in current)
+        options = [discord.SelectOption(label=self.names[aid], value=aid, default=aid in current,
+                                        description="Conquista triunfante" if aid in TRIUMPH_SPECS else None)
                    for aid in dict.fromkeys([*current, *self.names])]
         self.select = FeaturedSelect(
             placeholder="Escolha suas insígnias", required=False,

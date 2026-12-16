@@ -5,6 +5,23 @@ arquivo. O projeto segue [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-16
+
+### Added
+
+- **Guardião do Legado** entra nas conquistas triunfantes. Duas edições distintas
+  liberam o nível 1. A terceira concede o nível 2 e mantém o destaque escolhido.
+- O **Legado do Café de 2027** reconhece atividade no Animes Café a partir da
+  meia-noite de 1º de janeiro em São Paulo. A edição tem uma xícara violeta.
+
+### Changed
+
+- **Tríplice Coroa**, **Coroa do Café** e **Casa Sempre Aberta** passam para as
+  triunfantes. O cartão conta 12 regulares. **Barista Mestre** exige as dez
+  regulares de participação. Os desbloqueios e os destaques salvos permanecem.
+- A referência em `/ideia_implementada` é opcional. Sem ela, o bot verifica
+  se o autor já recebeu crédito pela ideia com o mesmo título normalizado.
+
 ## [1.5.0] - 2026-12-16
 
 ### Added
@@ -188,3 +205,4 @@ Primeira versao de codigo formalmente identificada e publicada na branch
 [1.3.1]: https://github.com/viniprati/HatsuTech/compare/e777e25...62e81c4
 [1.4.0]: https://github.com/viniprati/HatsuTech/compare/1b970ca...e850d18
 [1.5.0]: https://github.com/viniprati/HatsuTech/compare/0caa80c...8d8832e
+[1.6.0]: https://github.com/viniprati/HatsuTech/compare/23f1c1a...b6ccca7

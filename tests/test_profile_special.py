@@ -72,7 +72,7 @@ class RecognitionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(before["achievements"], after["achievements"])
         self.assertEqual(profile_description(before), profile_description(after))
         self.assertEqual(render_profile(before), render_profile(after))
-        self.assertIn("0 de 15", profile_description(after))
+        self.assertIn("0 de 12", profile_description(after))
         self.assertFalse({IDEALIZADOR, BETA} & BARISTA_IDS)
         self.assertNotIn(BETA, after["newly_unlocked"])
         self.assertNotIn(BETA, panel._unlocked(profile(0, stored={
@@ -82,7 +82,7 @@ class RecognitionTests(unittest.IsolatedAsyncioTestCase):
     async def test_current_level_in_text_and_image_with_legacy_and_full_catalog(self):
         p = sample_profile(case="full", legacy=True, ideas=4, beta_days=81)
         self.assertEqual(len(panel.collection_pages(p)), 2)
-        self.assertIn("15 de 15", profile_description(p))
+        self.assertIn("12 de 12", profile_description(p))
         for artwork in (True, False):
             view = panel.collection_view(p, artwork, page=1)
             self.assertLessEqual(view.total_children_count, 40)
@@ -94,11 +94,11 @@ class RecognitionTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn(phrase, text)
             self.assertNotIn(str(BETA_GUILD_ID), text)
         files = {f.filename: f.fp.getvalue() for f in panel._collection_files(p, 1)}
-        self.assertEqual(len(files), 9)
+        self.assertEqual(len(files), 10)
         self.assertEqual(files[f"{IDEALIZADOR}.png"], badge_png(f"{IDEALIZADOR}_prata", "featured"))
         self.assertEqual(files[f"{BETA}.png"], badge_png(f"{BETA}_prata", "featured"))
         modal = panel.FeaturedModal(panel.ProfileView(None, 42, int(MAIN_GUILD_ID), p))
-        self.assertEqual(len(modal.names), 19)
+        self.assertEqual(len(modal.names), 20)
         self.assertEqual(modal.select.max_values, 3)
         self.assertEqual([item.value for item in modal.select.options if item.default], p["featured"])
         self.assertIn("Prata", modal.names[IDEALIZADOR])
@@ -156,7 +156,8 @@ class StaffIdeaTests(unittest.IsolatedAsyncioTestCase):
     async def test_both_ids_can_register_without_permissions_and_receive_the_new_level(self):
         command = Engagement.ideia_implementada
         self.assertTrue(command.guild_only)
-        self.assertEqual([p.name for p in command.parameters], ["membro", "ideia", "referencia"])
+        self.assertEqual([(p.name, p.required) for p in command.parameters],
+                         [("membro", True), ("ideia", True), ("referencia", False)])
         self.it.user.guild_permissions.administrator = False
         for uid, total, label in ((AUTHORIZED[0], 1, "1 ponto · Idealizador da Hatsu · Bronze"),
                                   (AUTHORIZED[1], 5, "5 pontos · Idealizador da Hatsu · Ouro")):
@@ -170,12 +171,34 @@ class StaffIdeaTests(unittest.IsolatedAsyncioTestCase):
             for phrase in ("+1 ponto", "<@99>", "#12", "Filtro", label):
                 self.assertIn(phrase, text)
 
+    async def test_no_reference_required_or_shown_for_idea_credit_and_repeat(self):
+        self.it.user.id = AUTHORIZED[0]
+        for inserted in (True, False):
+            receipt = profile_ideas.IdeaReceipt(inserted, 99, None, "Filtro de temas", 3)
+            with patch.object(register, "register_idea", return_value=receipt) as write:
+                await Engagement.ideia_implementada.callback(None, self.it, self.author, "Filtro de temas")
+                write.assert_called_once_with(99, "Filtro de temas", None, self.it.user.id)
+            self.assertTrue(self.it.response.defer.call_args.kwargs["ephemeral"])
+            text = self.it.edit_original_response.call_args.kwargs["content"]
+            for phrase in ("Filtro de temas", "<@99>", "3 pontos", "Prata", "+1 ponto" if inserted else "Nenhum ponto"):
+                self.assertIn(phrase, text)
+            self.assertNotIn("referência", text.lower())
+            self.assertNotIn("None", text)
+
+    def test_failed_duplicate_lookup_does_not_credit_or_require_a_reference(self):
+        with patch.object(profile_ideas, "profile_ideas_col") as ideas, \
+             patch.object(profile_ideas, "get_db_failure_generation", side_effect=[1, 2]):
+            result = profile_ideas.register_idea(99, "Filtro de temas", None, AUTHORIZED[0])
+            self.assertIsNone(result)
+            ideas.update_one.assert_not_called()
+            self.assertNotIn("referência", register._confirmation(result).lower())
+
     async def test_admin_full_access_and_events_roles_cannot_bypass_idea_id_check(self):
         self.it.user.roles = [SimpleNamespace(id=FULL_ACCESS_ROLE_ID), SimpleNamespace(id=1275958325665599571)]
         with patch.object(register, "register_idea") as write:
             for admin in (True, False):
                 self.it.user.guild_permissions.administrator = admin
-                await Engagement.ideia_implementada.callback(None, self.it, self.author, "Título", "#12")
+                await Engagement.ideia_implementada.callback(None, self.it, self.author, "Título")
             write.assert_not_called()
         self.assertEqual(self.it.response.send_message.await_count, 2)
         self.assertTrue(self.it.response.send_message.call_args.kwargs["ephemeral"])

@@ -2,7 +2,7 @@
 
 HatsuTech is a Discord bot built for the Animes Cafe community.
 
-Current version: `1.5.0`. See [CHANGELOG.md](CHANGELOG.md)
+Current version: `1.6.0`. See [CHANGELOG.md](CHANGELOG.md)
 for the version history.
 
 The project brings together moderation, engagement, internal economy, ranks,
@@ -29,12 +29,17 @@ main areas are:
 weighted voice ranking hours, balances and unlocked achievement count.
 It is private by default. Use `publico:True` to share it.
 Set `tema` (Café, Sakura or Meia-noite) and `sobre` (up to 100 characters) in the
-same command. The buttons open your private collection of 15 regular badges,
-two special recognitions and earned Legacy editions, or let you feature up to three unlocked badges
-on future cards. All settings belong to the requesting member and server.
+same command. The private collection includes 12 regular badges, four triumphant
+achievements, two special recognitions and earned Legacy editions. Barista Mestre
+requires the ten regular participation badges. Two distinct Legacy editions unlock
+Guardião do Legado in Animes Café. A third edition upgrades it in place. The
+2027 edition requires activity in 2027 in the São Paulo time zone.
+Feature up to three unlocked badges from any
+category on future cards. Settings belong to the requesting member and server.
 
 Only accounts listed in `ADMIN_AUDIT_DM_USER_IDS` can credit an approved
-idea with `/ideia_implementada`. These accounts and members with the
+idea with `/ideia_implementada membro:@Membro ideia:Filtro de temas`.
+The reference is optional. These accounts and members with the
 Equipe de Eventos role can use `/campeao_evento` in Animes Café to record
 winners of completed events outside the automatic scoreboard. Each edition
 counts once per winner.

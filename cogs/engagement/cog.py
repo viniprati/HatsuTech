@@ -886,11 +886,11 @@ class Engagement(commands.Cog):
     @app_commands.describe(
         membro="Membro do Animes Café que propôs a ideia",
         ideia="Título da ideia aprovada e já implementada",
-        referencia="Issue ou PR do HatsuTech (#83 ou URL) ou código interno (id:CAFE-42)",
+        referencia="Opcional. Issue, PR ou código interno. Sem referência, o bot compara o membro e o título.",
     )
     async def ideia_implementada(self, it: discord.Interaction, membro: discord.Member,
                                  ideia: app_commands.Range[str, 1, 120],
-                                 referencia: app_commands.Range[str, 1, 140]):
+                                 referencia: app_commands.Range[str, 1, 140] = None):
         from .commands.ideia_implementada_command import execute
 
         await execute(it, membro, ideia, referencia)

@@ -8,7 +8,7 @@ from .profile_finals import EVENT_MODES, last_final
 BARISTA_IDS = frozenset({
     "lenda_do_cafe", "cafeinado", "voz_do_cafe", "maratonista", "primeiro_gole",
     "presenca_marcante", "alma_da_guilda", "campeao_de_eventos", "apoiador_do_cafe",
-    "triplice_coroa", "coroa_do_cafe", "casa_sempre_aberta", "tesouro_da_guilda",
+    "tesouro_da_guilda",
 })
 
 

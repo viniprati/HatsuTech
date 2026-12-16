@@ -11,7 +11,7 @@ import re
 from datetime import date, datetime, timezone
 from typing import Any
 
-from .profile_legacy import LEGACY, SAO_PAULO, presence_days, ranking_periods
+from .profile_legacy import ACTIVITY_YEARS, GUARDIAN, LEGACY, SAO_PAULO, guardian_level, presence_days, ranking_periods
 from .profile_progress import BARISTA_IDS, attendance, treasure, victories
 from .profile_special import IDEALIZADOR, beta_badge, idea_badge
 
@@ -34,13 +34,19 @@ ACHIEVEMENTS = (
     ("alma_da_guilda", "Alma da Guilda", "Contribua com 1.000 XP pessoais na guilda atual.", 1_000.0, "guild_xp"),
     ("campeao_de_eventos", "Campeão de Eventos", "Termine um evento em 1º com pontos. Empates valem.", 1.0, "event_win"),
     ("apoiador_do_cafe", "Apoiador do Café", "Mantenha a tag visível, um boost ou o cargo Apoiador.", 1.0, "supporter"),
+    ("tesouro_da_guilda", "Tesouro da Guilda", "Some 10.000 XP e ajude a pagar 2 expansões de vagas na mesma guilda.", 10_000, "team_xp"),
+    ("barista_mestre", "Barista Mestre",
+     f"Reúna as {len(BARISTA_IDS)} regulares de participação. Criador da Hatsu fica de fora.", len(BARISTA_IDS), "master"),
+)
+ACHIEVEMENT_IDS = tuple(item[0] for item in ACHIEVEMENTS)
+
+TRIUMPHS = (
     ("triplice_coroa", "Tríplice Coroa", "Vença 3 edições de eventos em pelo menos 2 modalidades.", 3, "wins"),
     ("coroa_do_cafe", "Coroa do Café", "Termine 3 meses no Top 3 do ranking de chat.", 3, "podiums"),
     ("casa_sempre_aberta", "Casa Sempre Aberta", "Participe em 2 dias distintos a cada mês durante 12 meses seguidos.", 12, "months"),
-    ("tesouro_da_guilda", "Tesouro da Guilda", "Some 10.000 XP e ajude a pagar 2 expansões de vagas na mesma guilda.", 10_000, "team_xp"),
-    ("barista_mestre", "Barista Mestre", "Reúna as insígnias de participação. Criador e Legado ficam de fora.", len(BARISTA_IDS), "master"),
+    (GUARDIAN, "Guardião do Legado", "Reúna duas edições diferentes do Legado do Café.", 2, "legacy_editions"),
 )
-ACHIEVEMENT_IDS = tuple(item[0] for item in ACHIEVEMENTS)
+TRIUMPH_IDS = tuple(item[0] for item in TRIUMPHS)
 
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
@@ -100,16 +106,16 @@ def _earned(profile_doc: Any, achievement_id: str) -> bool:
     return False
 
 
-def has_legacy_activity(profile, chat, voice, guild_id, user_id, today):
+def has_legacy_activity(profile, chat, voice, guild_id, user_id, today, year):
     """Apply the same ownership checks before granting or skipping fallback reads."""
     if (_doc_belongs(profile, guild_id) and _user_matches(profile, user_id)
-            and any(presence_days(profile, today))):
+            and any(presence_days(profile, today, year))):
         return True
     # Only the chat counter is tied to one specific Café channel. Unscoped
     # voice rankings can mix calls from the main and test servers.
     for doc, unscoped in ((chat, True), (voice, False)):
         if (_doc_belongs(doc, guild_id, allow_legacy=unscoped) and _user_matches(doc, user_id)
-                and any(ranking_periods(doc, today))):
+                and any(ranking_periods(doc, today, year))):
             return True
     return False
 
@@ -197,6 +203,24 @@ def build_profile(
             team_xp, expansions = treasure(guild_doc if guild_valid else None, guild_xp,
                                             contributions, slot_receipts, user_id, main_guild_id)
 
+    # Count confirmed editions once, including those granted by this very read.
+    newly_unlocked = []
+    legacy = []
+    legacy_allowed = is_main and real_guild_id == main_guild_id
+    if legacy_allowed:
+        years = set(legacy_years)
+        for year, (aid, name, description) in LEGACY.items():
+            if year > today.year:
+                continue
+            if not _earned(profile_doc, aid):
+                if not db_ok:
+                    continue
+                if year not in years and (year not in ACTIVITY_YEARS or not has_legacy_activity(
+                        profile_doc, chat_doc, voice_doc, main_guild_id, user_id, today, year)):
+                    continue
+                newly_unlocked.append(aid)
+            legacy.append({"id": aid, "name": name, "description": description, "unlocked": True})
+
     values = {
         "days": days, "chat": chat, "voice_hours": voice_hours,
         "owner": 1.0 if is_main and facts.get("owner_id") is not None and str(facts.get("owner_id")) == user_id else 0.0,
@@ -205,13 +229,16 @@ def build_profile(
         "guild_xp": guild_xp, "event_win": 1.0 if event_win else (0.0 if event_win is False else None),
         "supporter": 1.0 if supporter else 0.0,
         "wins": wins, "podiums": podiums, "months": months, "team_xp": team_xp,
+        "legacy_editions": len(legacy) if db_ok else None,
     }
     secondary = {"wins": modes, "months": month_days, "team_xp": expansions}
     achievements = []
-    newly_unlocked = []
-    for aid, name, description, target, kind in ACHIEVEMENTS:
+    triumphs = []
+    for aid, name, description, target, kind in (*ACHIEVEMENTS, *TRIUMPHS):
+        if kind == "legacy_editions" and not legacy_allowed:
+            continue
         if kind == "master":
-            # Evaluated last, including unlocks first observed during this read.
+            # Last regular badge, including unlocks first observed during this read.
             earned = {a["id"] for a in achievements if a["unlocked"]}
             values[kind] = len(earned & BARISTA_IDS) if db_ok and is_main else None
         current = values[kind]
@@ -225,23 +252,13 @@ def build_profile(
         progress = 1.0 if unlocked else ratio
         if db_ok and unlocked_now and not _earned(profile_doc, aid):
             newly_unlocked.append(aid)
-        achievements.append({"id": aid, "name": name, "description": description, "progress": progress,
-                             "unlocked": unlocked, "current": current if current is not None else 0.0,
-                             "target": target, "available": available, "secondary": secondary.get(kind)})
-
-    # Keep legacy separate: only confirmed editions exist in the collection.
-    legacy = []
-    if is_main and real_guild_id == main_guild_id:
-        years = set(legacy_years)
-        if db_ok and has_legacy_activity(profile_doc, chat_doc, voice_doc, main_guild_id, user_id, today):
-            years.add(2026)
-        for year, (aid, name, description) in LEGACY.items():
-            saved = _earned(profile_doc, aid)
-            if not saved:
-                if not db_ok or year not in years or year > today.year:
-                    continue
-                newly_unlocked.append(aid)
-            legacy.append({"id": aid, "name": name, "description": description, "unlocked": True})
+        group = triumphs if aid in TRIUMPH_IDS else achievements
+        badge = {"id": aid, "name": name, "description": description, "progress": progress,
+                 "unlocked": unlocked, "current": current if current is not None else 0.0,
+                 "target": target, "available": available, "secondary": secondary.get(kind)}
+        if aid == GUARDIAN and unlocked and len(legacy) >= target:
+            badge.update(guardian_level(len(legacy)))
+        group.append(badge)
 
     special = []
     if is_main:
@@ -251,9 +268,7 @@ def build_profile(
             newly_unlocked.append(IDEALIZADOR)
 
     configured_featured = profile_doc.get("featured") if isinstance(profile_doc, dict) else None
-    unlocked_ids = {a["id"] for a in achievements if a["unlocked"]}
-    unlocked_ids.update(a["id"] for a in legacy)
-    unlocked_ids.update(a["id"] for a in special if a["unlocked"])
+    unlocked_ids = {a["id"] for a in (*achievements, *triumphs, *legacy, *special) if a["unlocked"]}
     if isinstance(configured_featured, list):
         featured = list(dict.fromkeys(str(aid) for aid in configured_featured if str(aid) in unlocked_ids))[:3]
     else:
@@ -272,6 +287,7 @@ def build_profile(
         "vip_label": vip_label, "guild_name": guild_name[:64],
         "chat_points": int(chat) if chat is not None else None, "voice_seconds": voice_seconds,
         "eter": int(eter) if eter is not None else None, "essencia": int(essencia) if essencia is not None else None,
-        "bio": bio, "theme": theme, "featured": featured, "achievements": achievements, "legacy": legacy,
+        "bio": bio, "theme": theme, "featured": featured, "achievements": achievements,
+        "triumphs": triumphs, "legacy": legacy,
         "special": special, "data_available": bool(data_available), "newly_unlocked": newly_unlocked,
     }
