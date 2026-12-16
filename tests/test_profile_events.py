@@ -14,6 +14,7 @@ from cogs.ranks.commands import evento2_encerrar_command as second
 from cogs.ranks.event_final import ManualWin, manual_edition, register_manual_win
 from cogs.engagement import profile_service
 from main import SecurityBot
+from utils import FULL_ACCESS_ROLE_ID
 
 
 class ManualChampionTests(unittest.IsolatedAsyncioTestCase):
@@ -45,6 +46,34 @@ class ManualChampionTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn(phrase, args["content"])
             self.assertNotIn("@everyone", args["content"])
             self.assertFalse(args["allowed_mentions"].users)
+
+    async def test_events_role_grants_manual_credit_only_while_the_caller_has_it(self):
+        role = SimpleNamespace(id=1275958325665599571, name="Equipe de Eventos")
+        self.it.user.id = 99
+        self.it.user.roles = [SimpleNamespace(id=1), role]
+        with patch.object(champion, "register_manual_win", return_value=ManualWin("Final", True, True)) as write:
+            await RankSystem.campeao_evento.callback(None, self.it, self.member, "Final")
+            write.assert_called_once_with(77, "Final", "config", 99)
+            self.assertTrue(self.it.response.defer.call_args.kwargs["ephemeral"])
+
+            # Neither a same-named role nor the winner's roles authorize the caller.
+            self.it.user.roles = [SimpleNamespace(id=FULL_ACCESS_ROLE_ID, name=role.name)]
+            self.member.roles = [role]
+            self.it.user.guild_permissions.administrator = True
+            await RankSystem.campeao_evento.callback(None, self.it, self.member, "Outra final")
+            self.assertEqual(write.call_count, 1)
+            self.assertTrue(self.it.response.send_message.call_args.kwargs["ephemeral"])
+
+    async def test_events_role_does_not_allow_bots_or_other_servers(self):
+        self.it.user.id = 99
+        self.it.user.roles = [SimpleNamespace(id=1275958325665599571)]
+        with patch.object(champion, "register_manual_win") as write:
+            for guild, bot in ((self.guild, True), (SimpleNamespace(id=123), False)):
+                self.it.guild = self.member.guild = guild
+                self.it.user.bot = bot
+                await RankSystem.campeao_evento.callback(None, self.it, self.member, "Final")
+                self.assertTrue(self.it.response.send_message.call_args.kwargs["ephemeral"])
+            write.assert_not_called()
 
     async def test_unauthorized_admin_bots_dm_and_foreign_members_or_guilds_cannot_write(self):
         other = SimpleNamespace(id=123)

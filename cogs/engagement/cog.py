@@ -24,7 +24,7 @@ from utils import check_owner_or_perm, ensure_db_online, ensure_guild_interactio
 from .profile_service import ProfileService
 from .profile_beta import BetaMembership
 from ..ranks.voice_leaderboard import top_voice
-from config import CHAT_COUNT_CHANNEL_ID
+from config import CHAT_COUNT_CHANNEL_ID, EVENTS_TEAM_ROLE_ID
 
 FUSO_BRT = timezone(timedelta(hours=-3))
 REVIVER_COOLDOWN_MINUTES = 30
@@ -56,7 +56,7 @@ DEFAULT_STAFF_MAP = {
     "1117569899691253832": "🛡️ **Moderador**",
     "1118911825300435094": "👮 **Moderador Novato**",
     "1333224231479279667": "📰 **Jornalismo**",
-    "1275958325665599571": "🎉 **Equipe de Eventos**",
+    str(EVENTS_TEAM_ROLE_ID): "🎉 **Equipe de Eventos**",
     "1424072450148270100": "📊 **Equipe de Enquetes**",
     "1413646810316279990": "🗣️ **Movimentador de Chat**"
 }
@@ -223,7 +223,7 @@ HELP_DATA = {
         "commands": [
             ("📊", "admin_stats", "Painel administrativo de ranks e sistema.", "Admin"),
             ("💡", "ideia_implementada", "Registra uma ideia aprovada e implementada no bot.", "Acesso restrito"),
-            ("🏆", "campeao_evento", "Confirma um vencedor de uma edição encerrada fora do placar automático.", "Acesso restrito"),
+            ("🏆", "campeao_evento", "Confirma um vencedor de uma edição encerrada fora do placar automático.", "Equipe de Eventos ou contas autorizadas"),
             ("☕", "tag", "Avisa por DM quem usa a tag e ainda não resgatou Apoiador.", "Admin"),
             ("<:Vip_Requiem:1512192545172492449>", "admin_vip", "Lista e audita VIPs pessoais.", "Admin"),
             ("✨", "admin_emoji", "Força a troca do emoji de uma guilda.", "Admin"),

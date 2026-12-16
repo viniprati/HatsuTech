@@ -73,9 +73,12 @@ de datas em `America/Sao_Paulo` para que voz e chat no mesmo dia contem uma vez.
 
 O bot já registra os vencedores ao encerrar os eventos do lobby e do segundo
 canal. Use `/campeao_evento` no Animes Café para **resultados finais confirmados
-que ficaram fora do placar automático**. Somente as contas de
-`ADMIN_AUDIT_DM_USER_IDS` podem registrar vencedores. O comando aceita membros
-humanos do servidor e responde em particular.
+que ficaram fora do placar automático**. Podem registrar vencedores as contas
+de `ADMIN_AUDIT_DM_USER_IDS` ou quem tiver o cargo **Equipe de Eventos**
+(`1275958325665599571`) no Animes Café. A permissão de administrador e o cargo
+de acesso total, por si sós, não autorizam essa concessão. O comando aceita
+membros humanos do servidor e responde em particular. O cargo de eventos
+não concede acesso a `/ideia_implementada`.
 
 Para um vencedor da modalidade Lobby, use o nome da edição com o ano ou a data.
 
