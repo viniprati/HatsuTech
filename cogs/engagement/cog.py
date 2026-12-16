@@ -22,6 +22,7 @@ except ImportError:
 
 from utils import check_owner_or_perm, ensure_db_online, ensure_guild_interaction, has_full_access, is_allowed_guild
 from .profile_service import ProfileService
+from .profile_beta import BetaMembership
 from ..ranks.voice_leaderboard import top_voice
 from config import CHAT_COUNT_CHANNEL_ID
 
@@ -221,6 +222,7 @@ HELP_DATA = {
         "color": discord.Color.red(),
         "commands": [
             ("📊", "admin_stats", "Painel administrativo de ranks e sistema.", "Admin"),
+            ("💡", "ideia_implementada", "Registra uma ideia aprovada e implementada no bot.", "Acesso restrito"),
             ("☕", "tag", "Avisa por DM quem usa a tag e ainda não resgatou Apoiador.", "Admin"),
             ("<:Vip_Requiem:1512192545172492449>", "admin_vip", "Lista e audita VIPs pessoais.", "Admin"),
             ("✨", "admin_emoji", "Força a troca do emoji de uma guilda.", "Admin"),
@@ -535,6 +537,7 @@ class Engagement(commands.Cog):
         self.badges_cache = {}
         self.tag_reminder_locks = {}
         self.profiles = ProfileService()
+        self.beta = BetaMembership(bot)
         self.profile_render_slots = asyncio.Semaphore(2)
         self.load_badges_from_db()
         if not self.supporter_tag_check_loop.is_running():
@@ -545,6 +548,18 @@ class Engagement(commands.Cog):
         if self.supporter_tag_check_loop.is_running():
             self.supporter_tag_check_loop.cancel()
         self.profile_voice_activity_loop.cancel()
+
+    @commands.Cog.listener()
+    async def on_ready(self):
+        await self.beta.check_access()
+
+    @commands.Cog.listener()
+    async def on_member_join(self, member):
+        await self.beta.observe(member.guild.id, member, True)
+
+    @commands.Cog.listener()
+    async def on_raw_member_remove(self, payload):
+        await self.beta.observe(payload.guild_id, payload.user, False)
 
     @commands.Cog.listener()
     async def on_message(self, message):
@@ -864,6 +879,20 @@ class Engagement(commands.Cog):
                 await ctx.send("❌ Não consegui carregar as informações do usuário.", ephemeral=True)
             else:
                 await ctx.send("❌ Não consegui carregar as informações do usuário.")
+
+    @app_commands.command(name="ideia_implementada", description="Credite uma ideia aprovada e já implementada na HatsuTech.")
+    @app_commands.guild_only()
+    @app_commands.describe(
+        membro="Membro do Animes Café que propôs a ideia",
+        ideia="Título da ideia aprovada e já implementada",
+        referencia="Issue ou PR do HatsuTech (#83 ou URL) ou código interno (id:CAFE-42)",
+    )
+    async def ideia_implementada(self, it: discord.Interaction, membro: discord.Member,
+                                 ideia: app_commands.Range[str, 1, 120],
+                                 referencia: app_commands.Range[str, 1, 140]):
+        from .commands.ideia_implementada_command import execute
+
+        await execute(it, membro, ideia, referencia)
 
     @app_commands.command(name="perfil", description="Veja seu cartão do Café com suas conquistas e estatísticas.")
     @app_commands.guild_only()

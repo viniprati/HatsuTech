@@ -117,10 +117,11 @@ class LegacyServiceTests(unittest.IsolatedAsyncioTestCase):
         self.enterContext(patch.object(service, "is_db_online", return_value=True))
         self.enterContext(patch.object(service, "datetime")).now.return_value = NOW
         for name in ("msg_col", "voice_col", "eco_users_col", "guilds_col", "event_col", "profiles_col",
-                     "profile_finals_col", "guild_contributions_col", "guild_history_col",
+                     "profile_finals_col", "guild_contributions_col", "guild_history_col", "profile_ideas_col",
                      "guild_reward_receipts_col", "vip_col"):
             col = MagicMock()
             col.find_one.return_value = None
+            col.count_documents.return_value = 0
             col.update_one.return_value = SimpleNamespace(acknowledged=True)
             self.enterContext(patch.object(service, name, col))
 

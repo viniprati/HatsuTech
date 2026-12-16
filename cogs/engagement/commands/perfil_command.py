@@ -15,6 +15,7 @@ from ..profile_renderer import (
     BADGE_SPECS, MAX_AVATAR_BYTES, _number, _progress, badge_png, format_hours, profile_description,
 )
 from ..profile_service import member_facts
+from ..profile_special import BETA, beta_badge
 
 log = logging.getLogger(__name__)
 THEMES = {"cafe": "Café", "sakura": "Sakura", "midnight": "Meia-noite"}
@@ -23,12 +24,16 @@ UNITS = {"days": "dias", "active_days": "dias", "voice_hours": "h", "chat": "pon
 
 
 def badge_status(badge, featured):
+    detail = badge.get("detail")
+    prefix = f"**{detail}**\n" if detail else ""
     if badge["unlocked"]:
         if badge["id"] in featured:
-            return "featured", "Desbloqueada · Em destaque"
-        return "unlocked", "Desbloqueada"
+            return "featured", prefix + "Desbloqueada · Em destaque"
+        return "unlocked", prefix + "Desbloqueada"
     if not badge["available"]:
-        return "locked", "Dados indisponíveis"
+        return "locked", detail or "Dados indisponíveis"
+    if badge["id"] not in BADGE_SPECS:
+        return "locked", prefix + "Bloqueada"
     kind = BADGE_SPECS[badge["id"]][1]
     if kind not in UNITS:
         return "locked", "Bloqueada"
@@ -54,20 +59,21 @@ def _badge_rows(view, group, featured, artwork):
 
 
 def collection_pages(profile):
-    """Discord accepts ten files per message. Keep legacy with the last regular group when it fits."""
+    """Keep recognitions and legacy with the final group within Discord's ten-file limit."""
     regular = profile["achievements"]
     pages = [regular[i:i + 10] for i in range(0, len(regular), 10)] or [[]]
     legacy = profile.get("legacy", [])
-    if len(pages[-1]) + len(legacy) > 10:
+    special = profile.get("special", [])
+    if len(pages[-1]) + len(special) + len(legacy) > 10:
         pages.append([])
-    return [(group, legacy if i == len(pages) - 1 else []) for i, group in enumerate(pages)]
+    return [(group, [], []) for group in pages[:-1]] + [(pages[-1], special, legacy)]
 
 
 def collection_view(profile, artwork, page=0):
     """Each private message stays within ten attachments and 40 components."""
     featured = profile.get("featured", [])
     view = discord.ui.LayoutView()
-    badges, legacy = collection_pages(profile)[page]
+    badges, special, legacy = collection_pages(profile)[page]
     earned = [b for b in badges if b["unlocked"]]
     earned.sort(key=lambda b: featured.index(b["id"]) if b["id"] in featured else len(featured))
     goals = [b for b in badges if not b["unlocked"] and b["available"]]
@@ -89,8 +95,13 @@ def collection_view(profile, artwork, page=0):
         view.add_item(discord.ui.Separator())
         view.add_item(discord.ui.TextDisplay(f"### {title}"))
         _badge_rows(view, group, featured, artwork)
-    if legacy:
+    if special:
         if badges:
+            view.add_item(discord.ui.Separator())
+        view.add_item(discord.ui.TextDisplay("## Reconhecimentos especiais\nFora do total e da meta de Barista Mestre."))
+        _badge_rows(view, special, featured, artwork)
+    if legacy:
+        if badges or special:
             view.add_item(discord.ui.Separator())
         view.add_item(discord.ui.TextDisplay("## Legado\nEdições especiais fora do total de conquistas."))
         _badge_rows(view, legacy, featured, artwork)
@@ -99,16 +110,17 @@ def collection_view(profile, artwork, page=0):
 
 def _collection_files(profile, page=0):
     files = []
-    badges, legacy = collection_pages(profile)[page]
-    for badge in (*badges, *legacy):
+    badges, special, legacy = collection_pages(profile)[page]
+    for badge in (*badges, *special, *legacy):
         aid = badge["id"]
         state, _ = badge_status(badge, profile.get("featured", []))
-        files.append(discord.File(io.BytesIO(badge_png(aid, state)), filename=f"{aid}.png"))
+        files.append(discord.File(io.BytesIO(badge_png(badge.get("art", aid), state)), filename=f"{aid}.png"))
     return files
 
 
 def _unlocked(profile):
-    return {b["id"]: b["name"] for b in (*profile["achievements"], *profile.get("legacy", [])) if b["unlocked"]}
+    return {b["id"]: b["name"] for group in ("achievements", "special", "legacy")
+            for b in profile.get(group, []) if b["unlocked"]}
 
 
 class FeaturedSelect(discord.ui.Select):
@@ -125,6 +137,7 @@ class FeaturedModal(discord.ui.Modal, title="Destacar insígnias"):
         super().__init__(timeout=120)
         self.panel = panel
         self.names = _unlocked(panel.profile)
+        self.beta_join = next((b["joined_at"] for b in panel.profile.get("special", []) if b["id"] == BETA), None)
         current = [aid for aid in panel.profile.get("featured", []) if aid in self.names]
         names = ", ".join(self.names[aid] for aid in current) or "Nenhuma insígnia"
         self.add_item(discord.ui.TextDisplay(
@@ -160,10 +173,30 @@ class FeaturedModal(discord.ui.Modal, title="Destacar insígnias"):
             )
         # A modal opened from a public card must never edit that message.
         await it.response.defer(ephemeral=True, thinking=True)
-        saved = await asyncio.to_thread(
-            self.panel.cog.profiles.save_settings, self.panel.guild_id, self.panel.owner_id,
-            {"featured": selected},
-        )
+
+        async def save():
+            return await asyncio.to_thread(
+                self.panel.cog.profiles.save_settings, self.panel.guild_id, self.panel.owner_id,
+                {"featured": selected},
+            )
+
+        warning = ""
+        if BETA in selected:
+            async with self.panel.cog.beta.verified(self.panel.owner_id, member=it.user) as state:
+                self.panel.refresh_beta()
+                if not state.eligible or state.joined_at != self.beta_join:
+                    reason = ("Verificação do beta indisponível." if state.stale else
+                              "Sua participação no beta mudou.")
+                    return await it.edit_original_response(
+                        content=f"{reason} Nada foi salvo. Reabra **Destacar insígnias**.",
+                        allowed_mentions=discord.AllowedMentions.none(),
+                    )
+                if state.stale:
+                    warning = "\nVerificação do beta indisponível. Vale a última confirmação."
+                self.names[BETA] = beta_badge(state)["name"]
+                saved = await save()
+        else:
+            saved = await save()
         if saved:
             self.panel.profile["featured"] = selected
             names = ", ".join(self.names[aid] for aid in selected)
@@ -171,13 +204,24 @@ class FeaturedModal(discord.ui.Modal, title="Destacar insígnias"):
             message += "\nUse `/perfil` para ver o novo cartão."
         else:
             message = "Não consegui salvar os destaques. Abra **Destacar insígnias** para tentar de novo."
-        await it.edit_original_response(content=message, allowed_mentions=discord.AllowedMentions.none())
+        await it.edit_original_response(content=message + warning, allowed_mentions=discord.AllowedMentions.none())
 
 
 class ProfileView(discord.ui.View):
     def __init__(self, cog, owner_id: int, guild_id: int, profile: dict):
         super().__init__(timeout=180)
         self.cog, self.owner_id, self.guild_id, self.profile = cog, owner_id, guild_id, profile
+
+    def refresh_beta(self):
+        """Reflect a join or leave received while the private controls were open."""
+        state = self.cog.beta.recent.get(self.owner_id)
+        if state is None:
+            return
+        for index, badge in enumerate(self.profile.get("special", [])):
+            if badge["id"] == BETA:
+                if not state.eligible or state.joined_at != badge["joined_at"]:
+                    self.profile["featured"] = [aid for aid in self.profile["featured"] if aid != BETA]
+                self.profile["special"][index] = beta_badge(state)
 
     async def interaction_check(self, it: discord.Interaction) -> bool:
         if it.user.id == self.owner_id and it.guild_id == self.guild_id:
@@ -199,6 +243,7 @@ class ProfileView(discord.ui.View):
     @discord.ui.button(label="Ver conquistas", style=discord.ButtonStyle.secondary)
     async def achievements(self, it: discord.Interaction, button: discord.ui.Button):
         await it.response.defer(ephemeral=True, thinking=True)
+        self.refresh_beta()
         profile = self.profile.copy()
         for page in range(len(collection_pages(profile))):
             await self._send_collection(it, profile, page)
@@ -221,6 +266,7 @@ class ProfileView(discord.ui.View):
 
     @discord.ui.button(label="Destacar insígnias", style=discord.ButtonStyle.secondary)
     async def feature(self, it: discord.Interaction, button: discord.ui.Button):
+        self.refresh_beta()
         if not self.profile["data_available"]:
             return await it.response.send_message(
                 "Não consegui consultar seus destaques. Abra `/perfil` novamente mais tarde.", ephemeral=True,
@@ -252,6 +298,7 @@ async def execute(cog, it: discord.Interaction, *, tema=None, sobre=None, public
         await it.response.defer(ephemeral=not publico, thinking=True)
         try:
             facts = member_facts(it.user)
+            facts["beta"] = await cog.beta.resolve(it.user.id, member=it.user)
             profile = await asyncio.to_thread(cog.profiles.read_profile, facts, request_id)
             if sobre is not None or theme is not None:
                 # Normalize settings using the same rules as profile reads.
@@ -287,6 +334,13 @@ async def execute(cog, it: discord.Interaction, *, tema=None, sobre=None, public
                 content = "Alguns dados estão indisponíveis agora. Tente novamente mais tarde para atualizar suas estatísticas."
             elif not profile.get("persistence_available", True):
                 content = "Cartão atualizado; não consegui salvar novos desbloqueios agora. Consulte novamente mais tarde."
+            warning = None
+            if facts["beta"].stale:
+                warning = "Verificação do beta indisponível."
+                if facts["beta"].present is not None:
+                    warning += " Vale a última confirmação."
+                if not publico:
+                    content = f"{content}\n{warning}" if content else warning
             await it.edit_original_response(
                 content=content, attachments=[discord.File(
                     io.BytesIO(png), filename="perfil-animes-cafe.png", description=profile_description(profile),
@@ -294,6 +348,11 @@ async def execute(cog, it: discord.Interaction, *, tema=None, sobre=None, public
                 view=ProfileView(cog, it.user.id, it.guild.id, profile),
                 allowed_mentions=discord.AllowedMentions.none(),
             )
+            if publico and warning:
+                try:
+                    await it.followup.send(warning, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+                except discord.HTTPException as error:
+                    log.info("profile_beta_notice_failed request_id=%s error_type=%s", request_id, type(error).__name__)
             log.info("profile_rendered request_id=%s elapsed_ms=%s data_available=%s",
                      request_id, round((time.monotonic() - started) * 1000), profile["data_available"])
         except (discord.Forbidden, discord.NotFound, discord.HTTPException) as error:

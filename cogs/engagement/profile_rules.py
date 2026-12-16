@@ -13,6 +13,7 @@ from typing import Any
 
 from .profile_legacy import LEGACY, SAO_PAULO, presence_days, ranking_periods
 from .profile_progress import BARISTA_IDS, attendance, treasure, victories
+from .profile_special import IDEALIZADOR, beta_badge, idea_badge
 
 MAIN_GUILD_ID = "609159041499004982"
 SUPPORTER_ROLE_ID = 1512225314502086746
@@ -138,6 +139,7 @@ def build_profile(
     finals=(),
     contributions=(),
     slot_receipts=(),
+    idea_count: int | None = None,
     legacy_years=(),
     data_available: bool = True,
     now: datetime | None = None,
@@ -241,9 +243,17 @@ def build_profile(
                 newly_unlocked.append(aid)
             legacy.append({"id": aid, "name": name, "description": description, "unlocked": True})
 
+    special = []
+    if is_main:
+        ideas = idea_badge(idea_count if db_ok else None)
+        special = [ideas, beta_badge(facts.get("beta"))]
+        if ideas["unlocked"] and not _earned(profile_doc, IDEALIZADOR):
+            newly_unlocked.append(IDEALIZADOR)
+
     configured_featured = profile_doc.get("featured") if isinstance(profile_doc, dict) else None
     unlocked_ids = {a["id"] for a in achievements if a["unlocked"]}
     unlocked_ids.update(a["id"] for a in legacy)
+    unlocked_ids.update(a["id"] for a in special if a["unlocked"])
     if isinstance(configured_featured, list):
         featured = list(dict.fromkeys(str(aid) for aid in configured_featured if str(aid) in unlocked_ids))[:3]
     else:
@@ -263,5 +273,5 @@ def build_profile(
         "chat_points": int(chat) if chat is not None else None, "voice_seconds": voice_seconds,
         "eter": int(eter) if eter is not None else None, "essencia": int(essencia) if essencia is not None else None,
         "bio": bio, "theme": theme, "featured": featured, "achievements": achievements, "legacy": legacy,
-        "data_available": bool(data_available), "newly_unlocked": newly_unlocked,
+        "special": special, "data_available": bool(data_available), "newly_unlocked": newly_unlocked,
     }

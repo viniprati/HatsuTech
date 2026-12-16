@@ -8,10 +8,11 @@ import os
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from threading import Barrier
 from types import SimpleNamespace
 from urllib.parse import urlparse
 from uuid import uuid4
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 os.environ["MONGO_URI"] = ""
 
@@ -24,6 +25,9 @@ from cogs.economia import slot_upgrades
 from cogs.guilda import finance, membership
 from cogs.guilda.cog import GuildSystem
 from cogs.engagement import profile_service
+from cogs.engagement.profile_beta import BETA_GUILD_ID, BetaMembership
+from cogs.engagement.profile_ideas import register_idea
+from cogs.engagement.profile_special import BETA, IDEALIZADOR
 from cogs.engagement.profile_progress import BARISTA_IDS
 from cogs.ranks.event_final import close_event
 from cogs.ranks.monthly_chat import close_previous_month, monthly_leaders
@@ -405,6 +409,147 @@ class ProfileEvidenceIntegrationTests(LocalMongoTestCase):
                  "user_id": str(uid), "server_tag": True}
         with patch.object(profile_service, "listed_years", return_value=set()):
             return profile_service.ProfileService.read_profile(facts, "integration")
+
+    def test_concurrent_idea_registration_and_resubmission_credit_one_author_once(self):
+        refs = ["#83", "pr 83", "issue #0083", "https://github.com/viniprati/HatsuTech/pull/83"] * 3
+        ready = Barrier(len(refs), timeout=10)
+
+        def submit(i):
+            ready.wait()
+            return register_idea(i+10, f"Proposta {i}", refs[i], 42)
+
+        with ThreadPoolExecutor(max_workers=len(refs)) as executor:
+            results = list(executor.map(submit, range(len(refs))))
+        self.assertEqual(sum(r.inserted for r in results), 1)
+        self.assertEqual({r.total for r in results}, {1})
+        authors = {r.author_id for r in results}
+        self.assertEqual(len(authors), 1)
+        winner = authors.pop()
+        replay = register_idea(999, "Outro autor", "PR #83", 88)
+        self.assertFalse(replay.inserted)
+        self.assertEqual((replay.author_id, replay.reference, replay.total), (winner, "#83", 1))
+        self.assertEqual({r.title for r in [*results, replay]}, {f"Proposta {winner-10}"})
+        self.assertEqual(self.db.profile_ideas.count_documents({}), 1)
+        saved = self.db.profile_ideas.find_one()
+        self.assertEqual(saved["confirmed_by"], "42")
+        self.assertEqual(saved["title"], f"Proposta {winner-10}")
+        self.assertEqual(self.read(winner)["special"][0]["level"], "Bronze")
+        self.assertFalse(self.read(999)["special"][0]["unlocked"])
+
+    def test_idea_levels_use_only_staff_confirmations_and_preserve_saved_id(self):
+        uid = 2
+        key = f"{self.server}:{uid}"
+        self.db.profile_ideas.insert_many([
+            {"guild_id": str(self.server), "author_id": "2", "status": "pending"},
+            {"guild_id": "elsewhere", "author_id": "2", "status": "approved_implemented"},
+        ])
+        self.assertEqual(self.read()["special"][0]["current"], 0)
+        first = None
+        for index in range(1, 11):
+            ref = f"id:CAFE-{index}"
+            first_receipt = register_idea(uid, "Título", ref, 77)
+            self.assertTrue(first_receipt.inserted)
+            self.assertEqual(first_receipt.total, index)
+            retry = register_idea(uid, "Reenvio", ref.lower().removeprefix("id:"), 77)
+            self.assertFalse(retry.inserted)
+            self.assertEqual(retry.total, index)
+            current = self.read()
+            self.assertEqual(current["special"][0]["current"], index)
+            when = self.db.member_profiles.find_one({"_id": key})["earned"][IDEALIZADOR]
+            if index == 1:
+                self.assertIn(IDEALIZADOR, current["newly_unlocked"])
+                first = when
+                profile_service.ProfileService.save_settings(self.server, uid, {"featured": [IDEALIZADOR]})
+            else:
+                self.assertEqual(current["featured"], [IDEALIZADOR])
+                self.assertNotIn(IDEALIZADOR, current["newly_unlocked"])
+                self.assertEqual(when, first)
+        self.assertEqual(current["special"][0]["level"], "Diamante")
+
+    def test_beta_snapshot_freezes_on_failure_and_leave_unpins_both_profiles_after_restart(self):
+        async def simulate():
+            bot = SimpleNamespace(get_guild=lambda _: None)
+            user = SimpleNamespace(id=2, bot=False, guild=SimpleNamespace(id=BETA_GUILD_ID),
+                                   joined_at=self.now - timedelta(days=89))
+            membership = BetaMembership(bot)
+            await membership.observe(BETA_GUILD_ID, user, True)
+            self.assertEqual(self.db.profile_beta.count_documents({}), 0)
+            state = await membership.resolve(2, member=user)
+            self.assertEqual(state.days, 89)
+            for gid in (self.server, BETA_GUILD_ID):
+                profile_service.ProfileService.save_settings(gid, 2, {"featured": ["primeiro_gole", BETA, IDEALIZADOR]})
+            last = await BetaMembership(bot).resolve(2)
+            self.assertTrue(last.stale)
+            self.assertEqual(last.days, 89)
+            facts = {"guild_id": str(self.server), "data_guild_id": str(self.server),
+                     "user_id": "2", "beta": last}
+            profile = profile_service.ProfileService.read_profile(facts, "test")
+            self.assertIn(BETA, profile["featured"])
+            self.assertEqual(profile["special"][1]["level"], "Prata")
+            await BetaMembership(bot).observe(BETA_GUILD_ID, user, False)
+            self.assertIs((await BetaMembership(bot).resolve(2)).present, False)
+            for gid in (self.server, BETA_GUILD_ID):
+                saved = self.db.member_profiles.find_one({"_id": f"{gid}:2"})
+                self.assertNotIn(BETA, saved.get("earned", {}))
+                self.assertEqual(saved["featured"], ["primeiro_gole", IDEALIZADOR])
+            user.joined_at = self.now
+            await membership.observe(BETA_GUILD_ID, user, True)
+            new_stay = await BetaMembership(bot).resolve(2)
+            self.assertEqual(new_stay.days, 0)
+            self.assertFalse(new_stay.eligible)
+
+        with patch.object(profile_service, "listed_years", return_value=set()):
+            asyncio.run(simulate())
+
+    def test_offline_return_resets_beta_even_if_new_stay_already_qualifies(self):
+        async def simulate():
+            user = SimpleNamespace(id=2, bot=False, guild=SimpleNamespace(id=BETA_GUILD_ID),
+                                   joined_at=self.now - timedelta(days=240))
+            bot = SimpleNamespace(get_guild=lambda _: None)
+            self.assertEqual((await BetaMembership(bot).resolve(2, member=user)).days, 240)
+            profile_service.ProfileService.save_settings(self.server, 2, {"featured": [BETA]})
+            # A restart and another observation of the same stay preserve the pin.
+            await BetaMembership(bot).resolve(2, member=user)
+            key = {"_id": f"{self.server}:2"}
+            self.assertEqual(self.db.member_profiles.find_one(key)["featured"], [BETA])
+            user.joined_at = self.now - timedelta(days=12)
+            fresh = await BetaMembership(bot).resolve(2, member=user)
+            self.assertTrue(fresh.eligible)
+            self.assertEqual(fresh.days, 12)
+            self.assertEqual(self.db.member_profiles.find_one(key)["featured"], [])
+            self.assertEqual((await BetaMembership(bot).resolve(2)).days, 12)
+
+        asyncio.run(simulate())
+
+    def test_beta_promotion_from_cafe_keeps_highlight_and_unknown_member_removes_it(self):
+        import discord
+
+        async def simulate():
+            joined = self.now - timedelta(days=180)
+            guild = SimpleNamespace(id=BETA_GUILD_ID, unavailable=False, fetch_member=AsyncMock())
+            guild.fetch_member.return_value = SimpleNamespace(id=2, bot=False, guild=guild, joined_at=joined)
+            bot = SimpleNamespace(get_guild=lambda gid: guild if gid == BETA_GUILD_ID else None)
+            member = SimpleNamespace(id=2, guild=SimpleNamespace(id=self.server), joined_at=self.now)
+            facts = {"guild_id": str(self.server), "data_guild_id": str(self.server), "user_id": "2"}
+            self.db.profile_beta.insert_one({
+                "_id": f"{BETA_GUILD_ID}:2", "present": True, "joined_at": joined.isoformat(), "days": 179,
+            })
+            profile_service.ProfileService.save_settings(self.server, 2, {"featured": [BETA]})
+            facts["beta"] = await BetaMembership(bot).resolve(2, member=member)
+            upgraded = profile_service.ProfileService.read_profile(facts, "promote")
+            self.assertEqual(upgraded["special"][1]["level"], "Diamante")
+            self.assertEqual(upgraded["featured"], [BETA])
+            self.assertEqual(self.db.profile_beta.find_one()["days"], 180)
+            guild.fetch_member.side_effect = discord.NotFound(
+                SimpleNamespace(status=404, reason="simulated"), {"code": 10007, "message": "Unknown Member"},
+            )
+            facts["beta"] = await BetaMembership(bot).resolve(2, member=member)
+            self.assertFalse(facts["beta"].present)
+            self.assertEqual(self.db.member_profiles.find_one({"_id": f"{self.server}:2"})["featured"], [])
+            self.assertFalse(self.db.profile_beta.find_one()["present"])
+
+        with patch.object(profile_service, "listed_years", return_value=set()):
+            asyncio.run(simulate())
 
     def test_earned_treasure_and_master_on_return_without_recounting_xp_or_purchases(self):
         self.user(1, essencia=5000)
