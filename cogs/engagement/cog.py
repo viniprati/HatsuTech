@@ -881,6 +881,14 @@ class Engagement(commands.Cog):
             else:
                 await ctx.send("❌ Não consegui carregar as informações do usuário.")
 
+    @app_commands.command(name="sync_2026", description="Conceda o Legado do Café de 2026 às contas com atividade comprovada.")
+    @app_commands.guild_only()
+    @app_commands.describe(simular="Confira os totais sem conceder insígnias. Por padrão, o comando concede.")
+    async def sync_2026(self, it: discord.Interaction, simular: bool = False):
+        from .commands.sync_2026_command import execute
+
+        await execute(it, simular)
+
     @app_commands.command(name="ideia_implementada", description="Credite uma ideia aprovada e já implementada na HatsuTech.")
     @app_commands.guild_only()
     @app_commands.describe(

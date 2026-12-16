@@ -34,8 +34,14 @@ achievements, two special recognitions and earned Legacy editions. Barista Mestr
 requires the ten regular participation badges. Two distinct Legacy editions unlock
 Guardião do Legado in Animes Café. A third edition upgrades it in place. The
 2027 edition requires activity in 2027 in the São Paulo time zone.
-Feature up to three unlocked badges from any
-category on future cards. Settings belong to the requesting member and server.
+Feature up to three unlocked badges from any category on future cards.
+Settings belong to the requesting member and server.
+
+In Animes Café, accounts in `ADMIN_AUDIT_DM_USER_IDS` can preview the 2026 Legacy
+backfill with `/sync_2026 simular:True` and grant missing awards with `/sync_2026`.
+The command uses dated activity and the private 2026 supplement, including
+accounts without a profile. It preserves earlier awards and returns private totals.
+See [the operator guide](docs/MEMBER_PROFILE.md#como-conceder-2026-em-lote).
 
 Only accounts listed in `ADMIN_AUDIT_DM_USER_IDS` can credit an approved
 idea with `/ideia_implementada membro:@Membro ideia:Filtro de temas`.

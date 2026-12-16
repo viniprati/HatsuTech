@@ -367,6 +367,10 @@ def _initialize_indexes():
             ],
             "contador": [
                 ([("stats_monthly.key", 1), ("stats_monthly.value", -1), ("_id", 1)], "chat_month_rank"),
+                ([("guild_id", 1)], "chat_guild_id"),
+            ],
+            "voice_data": [
+                ([("guild_id", 1)], "voice_guild_id"),
             ],
             "profile_ideas": [
                 ([("guild_id", 1), ("author_id", 1), ("status", 1)], "profile_ideas_by_author"),

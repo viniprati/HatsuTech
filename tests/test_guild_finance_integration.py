@@ -25,6 +25,7 @@ from cogs.economia import slot_upgrades
 from cogs.guilda import finance, membership
 from cogs.guilda.cog import GuildSystem
 from cogs.engagement import profile_service
+from cogs.engagement import profile_legacy_sync as legacy_sync
 from cogs.engagement.profile_beta import BETA_GUILD_ID, BetaMembership
 from cogs.engagement.profile_ideas import register_idea
 from cogs.engagement.profile_special import BETA, IDEALIZADOR
@@ -404,6 +405,85 @@ class GuildFinanceIntegrationTests(LocalMongoTestCase):
 
 
 class ProfileEvidenceIntegrationTests(LocalMongoTestCase):
+    def test_sync_2026_full_size_preview_grant_and_repeat_preserve_earliest_awards(self):
+        now = datetime(2026, 12, 16, 18, tzinfo=timezone.utc)
+        earlier = now - timedelta(days=10)
+        badge = legacy_sync.BADGE
+        self.db.contador.insert_many([
+            {"_id": str(i), "stats_monthly": {"key": "2026-09", "value": 1}}
+            for i in range(1, 6747)
+        ])
+        self.db.member_profiles.insert_many([
+            {"_id": f"{self.server}:{i}", "earned": {badge: earlier if i > 1 else earlier.isoformat()}}
+            for i in range(1, 18)
+        ])
+        key = f"{self.server}:18"
+        self.db.member_profiles.insert_one({
+            "_id": key, "bio": "Bio", "theme": "sakura", "featured": ["primeiro_gole"],
+            "earned": {"primeiro_gole": earlier}, "activity_2026": "2026-01-01",
+        })
+        before = list(self.db.member_profiles.find().sort("_id"))
+        with patch.object(legacy_sync, "listed_ids", return_value=[]):
+            preview = legacy_sync.sync_2026(simulate=True, now=now)
+            self.assertEqual(preview, legacy_sync.SyncResult(eligible=6746, existing=17, pending=6729))
+            self.assertEqual(list(self.db.member_profiles.find().sort("_id")), before)
+            result = legacy_sync.sync_2026(now=now)
+            self.assertEqual(result, legacy_sync.SyncResult(eligible=6746, existing=17, granted=6729))
+            again = legacy_sync.sync_2026(now=now + timedelta(hours=1))
+            self.assertEqual(again, legacy_sync.SyncResult(eligible=6746, existing=6746))
+        self.assertEqual(self.db.member_profiles.count_documents({f"earned.{badge}": {"$exists": True}}), 6746)
+        for original in before:
+            if original["_id"] == key:
+                original["earned"][badge] = now.replace(tzinfo=None)
+            self.assertEqual(self.db.member_profiles.find_one({"_id": original["_id"]}), original)
+        created = self.db.member_profiles.find_one({"_id": f"{self.server}:6746"})
+        self.assertEqual(created, {"_id": f"{self.server}:6746", "guild_id": str(self.server),
+                                   "user_id": "6746", "earned": {badge: now.replace(tzinfo=None)}})
+        self.assertNotIn(badge, self.read(6746)["newly_unlocked"])
+
+    def test_sync_2026_sources_scope_bot_exclusion_conflicts_and_month_boundaries(self):
+        now = datetime(2027, 1, 2, tzinfo=timezone.utc)
+        end = datetime(2027, 1, 1, 3, tzinfo=timezone.utc)
+        last = end - timedelta(seconds=1)
+        gid = str(self.server)
+        self.db.member_profiles.insert_many([
+            {"_id": f"{gid}:1", "active_days": ["2026-01-01"]},
+            {"_id": f"{gid}:2", "activity_2026": "2026-12-31"},
+            {"_id": f"{gid}:90", "user_id": "3", "activity_2026": "2026-10-10"},
+            {"_id": f"{gid}:91", "earned": {legacy_sync.BADGE: "invalid"}},
+            {"_id": "999:92", "activity_2026": "2026-04-01"},
+        ])
+        daily = {"key": "2026-03-07", "value": 9}
+        self.db.voice_data.insert_many([
+            {"_id": "3", "guild_id": self.server, "stats_daily": daily},
+            {"_id": "93", "stats_daily": daily},
+            {"_id": "94", "guild_id": "999", "stats_daily": daily},
+        ])
+        self.db.contador.insert_many([
+            {"_id": "4", "stats_daily": daily}, {"_id": "95", "stats_daily": daily, "user_id": "1"},
+            {"_id": "96", "stats_daily": daily, "guild_id": "999"},
+            {"_id": "97", "stats_daily": {"key": "2027-01-01", "value": 1}},
+            {"_id": "98", "stats_daily": daily}, {"_id": "99", "count": 12345},
+        ])
+        self.db.vip_roles.insert_many([
+            {"_id": "5", "guild_id": gid, "inactivity_observed_at": last - timedelta(days=1), "last_activity_at": last},
+            {"_id": "100", "guild_id": gid, "inactivity_observed_at": last, "last_activity_at": last},
+        ])
+        self.db.guild_reward_receipts.insert_many([
+            {"_id": f"{gid}:6:message:message:1", "created_at": last},
+            {"_id": f"{gid}:6:message:message:2", "created_at": last},
+            {"_id": f"{gid}:7:voice:voice:{gid}:7:12.34", "created_at": last},
+            {"_id": f"{gid}:101:voice:voice:999:101:12.34", "created_at": last},
+            {"_id": f"{gid}:102:message:message:3", "created_at": end},
+        ])
+        with patch.object(legacy_sync, "listed_ids", return_value=["8", "4", "8", "90", "91", "bad", "0", "01"]) as read:
+            result = legacy_sync.sync_2026(now=now, bot_ids={"98"})
+        read.assert_called_once_with(2026)
+        self.assertEqual(result, legacy_sync.SyncResult(eligible=10, granted=8, conflicts=2))
+        actual = {row["_id"] for row in self.db.member_profiles.find({f"earned.{legacy_sync.BADGE}": {"$type": "date"}})}
+        self.assertEqual(actual, {f"{gid}:{i}" for i in range(1, 9)})
+        self.assertEqual(self.db.member_profiles.find_one({"_id": f"{gid}:91"})["earned"][legacy_sync.BADGE], "invalid")
+
     @staticmethod
     def triumph(profile, aid):
         return next(badge for badge in profile["triumphs"] if badge["id"] == aid)
