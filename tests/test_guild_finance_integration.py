@@ -436,6 +436,37 @@ class ProfileEvidenceIntegrationTests(LocalMongoTestCase):
         self.assertEqual(self.read(winner)["special"][0]["level"], "Bronze")
         self.assertFalse(self.read(999)["special"][0]["unlocked"])
 
+    def test_ideas_without_reference_use_the_author_and_title_and_keep_prior_credit(self):
+        first = register_idea(2, "Filtro do Café", None, 41)
+        self.assertTrue(first.inserted)
+        self.assertIsNone(first.reference)
+        for ref in (None, "   ", "#83"):
+            retry = register_idea(2, "  filtro  DO CAFE ", ref, 42)
+            self.assertFalse(retry.inserted)
+            self.assertEqual((retry.title, retry.reference, retry.total), ("Filtro do Café", None, 1))
+        self.assertTrue(register_idea(3, "Filtro do Café", None, 41).inserted)
+        self.assertTrue(register_idea(2, "Temas do perfil", "#28", 41).inserted)
+        existing = register_idea(2, "Temas do perfil", None, 42)
+        self.assertFalse(existing.inserted)
+        self.assertEqual((existing.reference, existing.total), ("#28", 2))
+        self.assertEqual(register_idea(2, "Ranking de voz", None, 42).total, 3)
+        self.assertEqual(self.read(2)["special"][0]["level"], "Prata")
+        self.assertEqual(self.read(3)["special"][0]["current"], 1)
+
+    def test_simultaneous_idea_retries_with_optional_reference(self):
+        for uid, refs in ((2, [None] * 12), (3, [None, "#44"] * 6)):
+            ready = Barrier(len(refs), timeout=10)
+
+            def submit(i):
+                ready.wait()
+                return register_idea(uid, ("Prévia do café", "PREVIA DO CAFE")[i % 2], refs[i], 41 + i)
+
+            with ThreadPoolExecutor(max_workers=len(refs)) as executor:
+                results = list(executor.map(submit, range(len(refs))))
+            self.assertEqual(sum(r.inserted for r in results), 1)
+            self.assertEqual({r.total for r in results}, {1})
+            self.assertEqual(self.db.profile_ideas.count_documents({"author_id": str(uid)}), 1)
+
     def test_idea_levels_use_only_staff_confirmations_and_preserve_saved_id(self):
         uid = 2
         key = f"{self.server}:{uid}"

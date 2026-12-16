@@ -181,14 +181,20 @@ em `ADMIN_AUDIT_DM_USER_IDS` de `config.py`. A lista padrão contém
 ambiente também altera quem pode registrar ideias. Cargo de staff, propriedade
 do bot e permissão de administrador não concedem acesso por si mesmos.
 
-Selecione o autor em `membro`, resuma a proposta em `ideia` (até 120 caracteres)
-e identifique a entrega em `referencia`. Por exemplo, para um código interno
+Preencha apenas `membro` e `ideia` (até 120 caracteres). O campo
+`referencia` é opcional.
 
 ```text
-/ideia_implementada membro:@Membro ideia:Filtro de temas referencia:id:CAFE-42
+/ideia_implementada membro:@Membro ideia:Filtro de temas
 ```
 
-Para uma issue ou PR de `viniprati/HatsuTech`, use o número, como `#83`,
+Sem referência, o bot compara o membro e o título com as ideias já confirmadas
+para essa pessoa. A comparação ignora maiúsculas, acentos e espaços extras.
+Se você incluir ou omitir a referência ao reenviar a mesma ideia, o bot
+mantém o registro original. Use títulos distintos para propostas diferentes
+do mesmo membro.
+
+Se quiser informar uma issue ou PR de `viniprati/HatsuTech`, use o número, como `#83`,
 ou a URL do item. `PR #83`, `issue #83` e a URL do PR 83 representam a mesma
 referência. IDs internos usam `id:` seguido de até 64 letras sem acentos,
 dígitos, pontos, hífens ou sublinhados, começando por letra ou dígito.
@@ -197,15 +203,15 @@ como `CAFE-42`. Maiúsculas e minúsculas são equivalentes. Se uma ideia tiver 
 com **números diferentes**, a equipe deve usar sempre a mesma referência.
 O comando registra a confirmação humana e não consulta o GitHub.
 
-Cada registro soma **1 ponto**. A resposta privada mostra a ideia, o autor,
-a referência, o total e o nível. Se a referência já existir, o bot mostra
-os dados do registro original e mantém a pontuação. Em caso de erro, repita
-o comando com a mesma referência. Recusas também são privadas.
+Cada nova ideia soma **1 ponto**. A resposta privada mostra a ideia, o autor,
+o total, o nível e a referência, quando houver. Em caso de duplicata, o bot
+mostra o registro original e mantém a pontuação. Se ocorrer um erro, repita
+o comando com os mesmos dados. Recusas também são privadas.
 
-Cada referência tem uma única chave por servidor em `profile_ideas`. O MongoDB
-grava autor, título, referência, estado, responsável e data apenas na primeira
-inserção. Reenvios simultâneos não somam pontos extras. A consulta usa um
-índice por servidor, autor e estado e conta apenas `approved_implemented`.
+Em `profile_ideas`, a chave por servidor usa a referência explícita ou, na
+ausência dela, o autor e o hash do título normalizado. O MongoDB grava os dados
+somente na primeira inserção. A consulta usa o índice por servidor, autor e
+estado e conta apenas `approved_implemented`.
 O perfil nunca mostra títulos, referências nem dados de quem registrou.
 
 ### Níveis e progresso

@@ -34,7 +34,8 @@ two special recognitions and earned Legacy editions, or let you feature up to th
 on future cards. All settings belong to the requesting member and server.
 
 Only accounts listed in `ADMIN_AUDIT_DM_USER_IDS` can credit an approved
-idea with `/ideia_implementada`. These accounts and members with the
+idea with `/ideia_implementada membro:@Membro ideia:Filtro de temas`.
+The reference is optional. These accounts and members with the
 Equipe de Eventos role can use `/campeao_evento` in Animes Café to record
 winners of completed events outside the automatic scoreboard. Each edition
 counts once per winner.

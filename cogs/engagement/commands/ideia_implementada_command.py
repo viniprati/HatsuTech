@@ -14,21 +14,24 @@ log = logging.getLogger(__name__)
 
 def _confirmation(receipt):
     if receipt is None:
-        return "Não consegui confirmar o registro. Tente novamente com a mesma referência."
+        return "Não consegui confirmar o registro. Tente novamente com os mesmos dados."
     heading = ("**Ideia registrada · +1 ponto**" if receipt.inserted
-               else "**Referência já registrada.** Nenhum ponto adicionado.")
+               else "**Ideia já registrada.** Nenhum ponto adicionado.")
     title = discord.utils.escape_markdown(discord.utils.escape_mentions(receipt.title))
     total = receipt.total
     if total is None:
-        progress = "Total e nível indisponíveis. Consulte de novo com a mesma referência."
+        progress = "Total e nível indisponíveis. Consulte de novo com os mesmos dados."
     else:
         level = idea_badge(total)["level"]
         points = "1 ponto" if total == 1 else f"{total} pontos"
         progress = f"**{points} · Idealizador da Hatsu · {level}**"
-    return f"{heading}\n{title}\nReferência `{receipt.reference}` · Autor <@{receipt.author_id}>\n{progress}"
+    author = f"Autor <@{receipt.author_id}>"
+    if receipt.reference:
+        author += f" · Referência `{receipt.reference}`"
+    return f"{heading}\n{title}\n{author}\n{progress}"
 
 
-async def execute(it, membro, ideia, referencia):
+async def execute(it, membro, ideia, referencia=None):
     mentions = discord.AllowedMentions.none()
     try:
         if (not it.guild or it.guild.id != MAIN_GUILD_ID or not is_allowed_guild(it.guild.id)

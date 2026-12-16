@@ -77,7 +77,7 @@ jobs:
           replica.close()
           PY
 
-      - name: Run unit and MongoDB tests for finance, profiles, event finals and command permissions
+      - name: Run unit and MongoDB tests for finance, profiles, idea deduplication, event finals and permissions
         env:
           HATSUTECH_TEST_MONGO_PORT: "27019"
         run: |
