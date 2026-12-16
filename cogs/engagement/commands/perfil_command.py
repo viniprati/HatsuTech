@@ -80,18 +80,25 @@ def collection_view(profile, artwork, page=0):
     badges, triumphs, special, legacy = collection_pages(profile)[page]
     earned = [b for b in badges if b["unlocked"]]
     earned.sort(key=lambda b: featured.index(b["id"]) if b["id"] in featured else len(featured))
-    goals = [b for b in badges if not b["unlocked"] and b["available"]]
-    # The introductory badge is the easiest first step. Creator is account-specific.
-    goals.sort(key=lambda b: (b["id"] != "primeiro_gole", b["id"] == "criador_da_hatsu",
-                              -_progress(b["progress"])))
-    missing = [b for b in badges if not b["unlocked"] and not b["available"]]
+    goals, missing, exclusive = [], [], []
+    for badge in badges:
+        if badge["unlocked"]:
+            continue
+        if badge["id"] == "criador_da_hatsu":
+            exclusive.append(badge)
+        elif badge["available"]:
+            goals.append(badge)
+        else:
+            missing.append(badge)
+    goals.sort(key=lambda b: (b["id"] != "primeiro_gole", -_progress(b["progress"])))
     total = "desbloqueadas" if profile["data_available"] else "confirmadas · dados parciais"
     if not page:
         count = sum(b["unlocked"] for b in profile["achievements"])
         view.add_item(discord.ui.TextDisplay(
             f"## Conquistas do Café\n**{count} de {len(BADGE_SPECS)} regulares {total}**"
         ))
-        for title, group in (("Para desbloquear", goals), ("Suas insígnias", earned), ("Sem dados agora", missing)):
+        for title, group in (("Para desbloquear", goals), ("Suas insígnias", earned),
+                             ("Sem dados agora", missing), ("Exclusiva", exclusive)):
             if group:
                 view.add_item(discord.ui.Separator())
                 view.add_item(discord.ui.TextDisplay(f"### {title}"))
@@ -99,7 +106,7 @@ def collection_view(profile, artwork, page=0):
     elif badges:
         # Avoid extra subheadings on a full page of ten illustrated sections.
         view.add_item(discord.ui.TextDisplay("## Conquistas regulares · continuação"))
-        _badge_rows(view, goals + earned + missing, featured, artwork)
+        _badge_rows(view, goals + earned + missing + exclusive, featured, artwork)
     count = sum(b["unlocked"] for b in triumphs)
     for group, heading in (
         (triumphs, f"## Conquistas triunfantes\n**{count} de {len(triumphs)} {total}** · Fora da meta de Barista Mestre."),

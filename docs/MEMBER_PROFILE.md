@@ -19,14 +19,17 @@ continuam privadas mesmo quando o membro compartilha o cartão.
   obtidas. Com três edições, a seção Legado passa inteira para uma terceira
   mensagem por causa do limite de dez anexos. Em cada grupo regular, as metas pendentes aparecem primeiro.
   Depois vêm as desbloqueadas, começando
-  pelos destaques, e as que estão sem dados. A lista mostra os requisitos e o
+  pelos destaques, e as que estão sem dados. Para os demais membros, Criador
+  da Hatsu aparece em **Exclusiva**, fora das metas para desbloquear.
+  A lista mostra os requisitos e o
   estado em texto, inclusive quando não é possível anexar as miniaturas.
   Metas numéricas pendentes mostram o progresso em negrito. As horas são
   arredondadas para baixo em décimos para não antecipar um desbloqueio.
   "Dados indisponíveis" indica que não há contagem confiável para a meta.
   A mesma moldura dourada identifica os destaques na lista e no cartão.
   O denominador segue o catálogo regular, hoje com 12 itens incluindo Criador
-  da Hatsu e Barista Mestre. As triunfantes têm um contador próprio na coleção.
+  da Hatsu e Barista Mestre. Um membro pode ter **11 de 12** no cartão e
+  **10 de 10** no Barista Mestre. As triunfantes têm um contador próprio na coleção.
 - **Destacar insígnias** abre um formulário com a seleção atual. Escolha até
   três insígnias desbloqueadas e envie para salvar. Desmarque todas e envie para
   remover os destaques. Fechar sem enviar mantém a seleção. A confirmação é
@@ -379,7 +382,7 @@ foram ilustrados com ImageGen. Não há chamada a uma IA ou serviço de imagem
 na execução do bot. O cache armazena somente arte do projeto e fontes.
 
 O painel usa `LayoutView`, `Section` e `Thumbnail` do discord.py 2.7.1. Cada
-mensagem usa até 37 componentes e dez anexos. O formulário de edição inclui
+mensagem usa até 39 componentes e dez anexos. O formulário de edição inclui
 um seletor opcional para rever a escolha antes de enviar.
 
 `python scripts/preview_profile.py --theme sakura` gera uma prévia fictícia em

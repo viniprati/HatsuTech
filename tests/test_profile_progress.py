@@ -130,11 +130,16 @@ class ChallengeTests(unittest.TestCase):
         self.assertEqual(len(BARISTA_IDS), 10)
         self.assertTrue(BARISTA_IDS.isdisjoint(TRIUMPH_IDS))
         stored = {"earned": dict.fromkeys(BARISTA_IDS - {"cafeinado"}, NOW)}
-        facts = dict(FACTS, server_tag=True)
+        facts = dict(FACTS, server_tag=True, owner_id=999)
         partial = build_profile(dict(facts, owner_id=42), now=NOW, profile_doc=stored, legacy_years={2025, 2026})
         self.assertFalse(partial["achievements"][-1]["unlocked"])
         self.assertEqual(partial["achievements"][-1]["current"], 9)
         result = build_profile(facts, now=NOW, profile_doc=stored, chat_doc={"count": 10000})
+        regular = {b["id"]: b for b in result["achievements"]}
+        self.assertFalse(regular["criador_da_hatsu"]["unlocked"])
+        self.assertEqual(sum(b["unlocked"] for b in regular.values()), 11)
+        master = regular["barista_mestre"]
+        self.assertEqual((master["current"], master["target"], master["unlocked"]), (10, 10, True))
         self.assertFalse(any(b["unlocked"] for b in result["triumphs"]))
         self.assertEqual(result["newly_unlocked"], ["cafeinado", "barista_mestre"])
         stored["earned"].update(dict.fromkeys(result["newly_unlocked"], NOW))
