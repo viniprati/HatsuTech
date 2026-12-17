@@ -5,6 +5,12 @@ arquivo. O projeto segue [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Insígnia Exclusiva** no `/perfil` reconhece contribuições extensas à
+  HatsuTech com nome e arte individuais. **Trololo** é a primeira da categoria.
+  Só o titular pode selecioná-la como um dos três destaques.
+
 ### Changed
 
 - Em **Ver conquistas**, Criador da Hatsu aparece em **Exclusiva** para os

@@ -18,7 +18,7 @@ os.environ["MONGO_URI"] = ""
 
 from bson import ObjectId
 from pymongo import MongoClient
-from pymongo.errors import OperationFailure
+from pymongo.errors import DuplicateKeyError, OperationFailure
 
 import database
 from cogs.economia import slot_upgrades
@@ -31,6 +31,7 @@ from cogs.engagement.profile_special import BETA, IDEALIZADOR
 from cogs.engagement.profile_progress import BARISTA_IDS
 from cogs.ranks.event_final import close_event, register_manual_win
 from cogs.ranks.monthly_chat import close_previous_month, monthly_leaders
+from scripts.grant_profile_exclusive import grant
 from utils import build_update_pipeline, get_brt_keys
 
 TEST_URI = os.getenv("HATSUTECH_TEST_MONGO_URI", "")
@@ -413,6 +414,38 @@ class ProfileEvidenceIntegrationTests(LocalMongoTestCase):
                  "user_id": str(uid), "server_tag": True}
         with patch.object(profile_service, "listed_years", return_value=set()):
             return profile_service.ProfileService.read_profile(facts, "integration")
+
+    def test_exclusive_grant_is_personal_repeatable_and_cannot_replace_highlights(self):
+        profiles = self.db.member_profiles
+        featured = ["primeiro_gole", "cafeinado", "lenda_do_cafe"]
+        key = f"{self.server}:2"
+        for uid in (2, 3):
+            profiles.insert_one({
+                "_id": f"{self.server}:{uid}", "guild_id": str(self.server), "user_id": str(uid),
+                "featured": featured, "earned": dict.fromkeys(featured, self.now),
+            })
+        self.assertTrue(grant(profiles, 2, "trololo"))
+        saved = profiles.find_one({"_id": key})
+        self.assertFalse(grant(profiles, 2, "trololo"))
+        self.assertEqual(saved, profiles.find_one({"_id": key}))
+        self.assertIn("trololo", saved["earned"])
+        self.assertEqual(self.read()["featured"], featured)
+        with self.assertRaises(DuplicateKeyError):
+            grant(profiles, 3, "trololo")
+        with self.assertRaises(ValueError):
+            grant(profiles, 4, "trololo")
+        self.assertIsNone(profiles.find_one({"_id": f"{self.server}:4"}))
+        self.assertFalse(self.read(3)["exclusive"])
+        select = profile_service.ProfileService.save_settings
+        settings = {"featured": ["trololo"], "exclusive_badge": "trololo"}
+        self.assertFalse(select(self.server, 3, settings))
+        self.assertFalse(select(self.server + 1, 2, settings))
+        self.assertEqual(self.read(3)["featured"], featured)
+        self.assertTrue(select(self.server, 2, settings))
+        self.assertEqual(self.read()["featured"], ["trololo"])
+        profiles.update_one({"_id": key}, {"$unset": {"exclusive_badge": ""}})
+        self.assertFalse(select(self.server, 2, settings))
+        self.assertFalse(self.read()["featured"])
 
     def test_concurrent_idea_registration_and_resubmission_credit_one_author_once(self):
         refs = ["#83", "pr 83", "issue #0083", "https://github.com/viniprati/HatsuTech/pull/83"] * 3

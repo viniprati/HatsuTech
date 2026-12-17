@@ -11,6 +11,7 @@ import re
 from datetime import date, datetime, timezone
 from typing import Any
 
+from .profile_exclusive import exclusive_badges
 from .profile_legacy import ACTIVITY_YEARS, GUARDIAN, LEGACY, SAO_PAULO, guardian_level, presence_days, ranking_periods
 from .profile_progress import BARISTA_IDS, attendance, treasure, victories
 from .profile_special import IDEALIZADOR, beta_badge, idea_badge
@@ -206,8 +207,8 @@ def build_profile(
     # Count confirmed editions once, including those granted by this very read.
     newly_unlocked = []
     legacy = []
-    legacy_allowed = is_main and real_guild_id == main_guild_id
-    if legacy_allowed:
+    main_profile = is_main and real_guild_id == main_guild_id
+    if main_profile:
         years = set(legacy_years)
         for year, (aid, name, description) in LEGACY.items():
             if year > today.year:
@@ -235,7 +236,7 @@ def build_profile(
     achievements = []
     triumphs = []
     for aid, name, description, target, kind in (*ACHIEVEMENTS, *TRIUMPHS):
-        if kind == "legacy_editions" and not legacy_allowed:
+        if kind == "legacy_editions" and not main_profile:
             continue
         if kind == "master":
             # Last regular badge, including unlocks first observed during this read.
@@ -267,8 +268,9 @@ def build_profile(
         if ideas["unlocked"] and not _earned(profile_doc, IDEALIZADOR):
             newly_unlocked.append(IDEALIZADOR)
 
-    configured_featured = profile_doc.get("featured") if isinstance(profile_doc, dict) else None
-    unlocked_ids = {a["id"] for a in (*achievements, *triumphs, *legacy, *special) if a["unlocked"]}
+    exclusive = exclusive_badges(profile_doc, main_guild_id, user_id) if main_profile and db_ok else []
+    configured_featured = profile_doc.get("featured")
+    unlocked_ids = {a["id"] for a in (*achievements, *triumphs, *legacy, *special, *exclusive) if a["unlocked"]}
     if isinstance(configured_featured, list):
         featured = list(dict.fromkeys(str(aid) for aid in configured_featured if str(aid) in unlocked_ids))[:3]
     else:
@@ -289,5 +291,6 @@ def build_profile(
         "eter": int(eter) if eter is not None else None, "essencia": int(essencia) if essencia is not None else None,
         "bio": bio, "theme": theme, "featured": featured, "achievements": achievements,
         "triumphs": triumphs, "legacy": legacy,
-        "special": special, "data_available": bool(data_available), "newly_unlocked": newly_unlocked,
+        "special": special, "exclusive": exclusive,
+        "data_available": bool(data_available), "newly_unlocked": newly_unlocked,
     }

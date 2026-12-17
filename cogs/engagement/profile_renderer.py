@@ -11,6 +11,7 @@ import warnings
 
 from PIL import Image, ImageDraw, ImageFont, ImageOps, UnidentifiedImageError
 
+from .profile_exclusive import EXCLUSIVE_NAMES
 from .profile_legacy import GUARDIAN, GUARDIAN_ART, LEGACY
 from .profile_rules import ACHIEVEMENTS, TRIUMPHS
 from .profile_special import SPECIAL_ART
@@ -23,6 +24,7 @@ BADGE_SPECS = {aid: (name, kind, description) for aid, name, description, _, kin
 TRIUMPH_SPECS = {aid: (name, kind, description) for aid, name, description, _, kind in TRIUMPHS}
 LEGACY_NAMES = {aid: name for aid, name, _ in LEGACY.values()}
 PIN_NAMES = {**{aid: spec[0] for aid, spec in (BADGE_SPECS | TRIUMPH_SPECS).items()}, **LEGACY_NAMES, **SPECIAL_ART}
+PIN_NAMES.update(EXCLUSIVE_NAMES)
 PIN_NAMES.update({art: f"Guardião do Legado · Nível {i}" for i, art in enumerate(GUARDIAN_ART, 1)})
 PALETTE = {
     "cafe": dict(bg="#103331", panel="#204B46", rule="#47716B", muted="#BEE1D3", accent="#FFD18B"),
@@ -239,8 +241,10 @@ def _awards(profile):
               and a.get("id") in LEGACY_NAMES and a.get("unlocked")}
     special = {b["id"]: b["art"] for b in profile.get("special", [])
                if b.get("unlocked") and b.get("art") in SPECIAL_ART}
+    exclusive = {b["id"] for b in profile.get("exclusive", [])
+                 if b.get("unlocked") and b.get("id") in EXCLUSIVE_NAMES}
     variants = triumphs | special
-    eligible = unlocked | legacy | variants.keys()
+    eligible = unlocked | legacy | exclusive | variants.keys()
     featured = list(dict.fromkeys(variants.get(aid, aid) for aid in profile.get("featured", []) if aid in eligible))[:3]
     return len(unlocked), featured
 
