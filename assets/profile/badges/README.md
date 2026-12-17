@@ -31,6 +31,11 @@ O texto da coleção distingue a ausência de dados do progresso zero.
 | Legado do Café · 2025 | Xícara rosa e placa de 2025 | Uso da HatsuTech em 2025 |
 | Legado do Café · 2026 | Xícara verde e placa de 2026 | Atividade no Café em 2026 |
 | Legado do Café · 2027 | Xícara violeta e placa de 2027 | Atividade no Café em 2027 |
+| Trololo | Rosto sorridente em círculo preto e branco | Insígnia Exclusiva por contribuição extensa à HatsuTech |
+
+`trololo.png` é a arte original enviada em PNG transparente de 1024 px.
+O gerador de SVGs preserva esse arquivo. Cada nova insígnia exclusiva usa
+um PNG próprio e uma chave distinta no [catálogo do perfil](../../../docs/MEMBER_PROFILE.md#insígnia-exclusiva).
 
 A lâmpada e o frasco têm quatro acabamentos cada. Os IDs de preferência são
 `idealizador_da_hatsu` e `beta_tester`. Os sufixos indicam a variante visual.

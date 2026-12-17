@@ -16,6 +16,7 @@ if __name__ == "__main__":
     os.environ["MONGO_URI"] = ""  # Package initialization must not connect to a configured database.
 
 from cogs.engagement.commands.perfil_command import THEMES, _collection_files, collection_pages, collection_view
+from cogs.engagement.profile_exclusive import EXCLUSIVE_NAMES
 from cogs.engagement.profile_renderer import BADGE_SPECS, TRIUMPH_SPECS, PALETTE, _badge_image, _font, render_profile
 from cogs.engagement.profile_rules import MAIN_GUILD_ID, build_profile
 from cogs.engagement.profile_beta import confirmed_stay
@@ -23,7 +24,8 @@ from cogs.engagement.profile_legacy import GUARDIAN_ART, LEGACY
 from cogs.engagement.profile_special import BETA, BETA_LEVELS, IDEALIZADOR, LEVELS, BetaState, level_art
 
 
-def sample_profile(theme="cafe", case="partial", featured=3, legacy=False, ideas=0, beta_days=None, legacy_2027=False):
+def sample_profile(theme="cafe", case="partial", featured=3, legacy=False, ideas=0, beta_days=None, legacy_2027=False,
+                   exclusive=None):
     year = 2027 if legacy_2027 else 2026
     legacy = legacy or legacy_2027
     now = datetime(year, 12, 15, tzinfo=timezone.utc)
@@ -39,6 +41,8 @@ def sample_profile(theme="cafe", case="partial", featured=3, legacy=False, ideas
     if legacy:
         pins = [LEGACY[year-1][0], "guardiao_do_legado", LEGACY[year][0]]
     pins = ([IDEALIZADOR] if ideas else []) + ([BETA] if beta and beta.eligible else []) + pins
+    if exclusive:
+        pins.insert(0, exclusive)
     month = f"{year}-01" if legacy else "2025-12"
     progress = case == "progress"
     finals, slots, days = [], [], []
@@ -59,6 +63,7 @@ def sample_profile(theme="cafe", case="partial", featured=3, legacy=False, ideas
         voice_doc={"time": 0 if empty else (1000 if full else 770.5)*3600},
         economy_doc={} if empty else {"eter": 862, "essencia": 85524},
         profile_doc={
+            "_id": f"{MAIN_GUILD_ID}:42", "guild_id": MAIN_GUILD_ID, "user_id": "42", "exclusive_badge": exclusive,
             "theme": theme,
             "bio": "" if empty else "Código, café e boas conversas. Criando histórias no Animes Café.",
             "featured": pins[:featured],
@@ -81,7 +86,8 @@ async def collection_preview(profile, *, section=None):
         for file in _collection_files(profile, page=page):
             icons[file.filename] = Image.open(file.fp).convert("RGBA")
     if section:
-        heading = {"special": "## Reconhecimentos", "triumphs": "## Conquistas triunfantes"}[section]
+        heading = {"special": "## Reconhecimentos", "triumphs": "## Conquistas triunfantes",
+                   "exclusive": "## Insígnia Exclusiva"}[section]
         start = next(i for i, c in enumerate(components) if c.get("content", "").startswith(heading))
         components = components[start:start + 1 + len(profile[section])]
     canvas = Image.new("RGB", (720, 6200), "#222327")
@@ -195,6 +201,7 @@ def main() -> int:
     parser.add_argument("--case", choices=("empty", "partial", "full", "progress", "offline"), default="partial")
     parser.add_argument("--challenges", type=Path, help="Enamel pin artwork across all three themes")
     parser.add_argument("--special", type=Path, help="Both recognitions at all four levels on all themes")
+    parser.add_argument("--exclusive", choices=EXCLUSIVE_NAMES, help="Simulate one personal badge")
     parser.add_argument("--recognitions", type=Path, help="Only the special recognition section of the collection")
     parser.add_argument("--triumphs", type=Path, help="Only the triumphant achievements section of the collection")
     parser.add_argument("--ideas", type=int, default=0, help="Fictional count of confirmed ideas")
@@ -205,7 +212,8 @@ def main() -> int:
     parser.add_argument("--legacy-art", type=Path, help="Compare the editions and both Guardian levels")
     parser.add_argument("--collection", type=Path, help="Additional local PNG simulating the Discord message")
     args = parser.parse_args()
-    profile = sample_profile(args.theme, args.case, args.featured, args.legacy, args.ideas, args.beta, args.legacy_2027)
+    profile = sample_profile(args.theme, args.case, args.featured, args.legacy, args.ideas, args.beta, args.legacy_2027,
+                             args.exclusive)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_bytes(render_profile(profile))
     print(args.output)

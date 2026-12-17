@@ -34,6 +34,8 @@ achievements, two special recognitions and earned Legacy editions. Barista Mestr
 requires the ten regular participation badges. Two distinct Legacy editions unlock
 Guardião do Legado in Animes Café. A third edition upgrades it in place. The
 2027 edition requires activity in 2027 in the São Paulo time zone.
+Members recognized for extensive contributions to HatsuTech also see a personal
+badge under **Insígnia Exclusiva**. Each design belongs to one account.
 Feature up to three unlocked badges from any
 category on future cards. Settings belong to the requesting member and server.
 

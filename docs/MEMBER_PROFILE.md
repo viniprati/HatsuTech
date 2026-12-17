@@ -16,8 +16,9 @@ continuam privadas mesmo quando o membro compartilha o cartão.
 - **Ver conquistas** abre a coleção em um clique, sempre em mensagens privadas. A primeira
   traz o total regular e as dez insígnias originais. A segunda reúne Tesouro
   da Guilda, Barista Mestre, as triunfantes, os reconhecimentos especiais e as edições Legado
-  obtidas. Com três edições, a seção Legado passa inteira para uma terceira
-  mensagem por causa do limite de dez anexos. Em cada grupo regular, as metas pendentes aparecem primeiro.
+  obtidas. A Insígnia Exclusiva aparece no fim da coleção do titular.
+  Se uma seção ultrapassar o limite de dez anexos, ela passa inteira para a
+  próxima mensagem. Em cada grupo regular, as metas pendentes aparecem primeiro.
   Depois vêm as desbloqueadas, começando
   pelos destaques, e as que estão sem dados. Para os demais membros, Criador
   da Hatsu aparece em **Exclusiva**, fora das metas para desbloquear.
@@ -35,7 +36,7 @@ continuam privadas mesmo quando o membro compartilha o cartão.
   remover os destaques. Fechar sem enviar mantém a seleção. A confirmação é
   privada e a mudança aparece no próximo `/perfil`. Cartões anteriores permanecem
   intactos. Sem preferência salva, o cartão usa até três conquistas regulares.
-  Triunfantes, Legado e reconhecimentos especiais aparecem no cartão só por escolha
+  Triunfantes, Legado, reconhecimentos especiais e a exclusiva aparecem no cartão só por escolha
   do membro e dividem esses três espaços. Uma seleção vazia salva continua vazia.
 
 Há um intervalo de vinte segundos por membro/servidor e no máximo dois cartões
@@ -187,6 +188,34 @@ no requisito menos avançado.
 `alma_da_guilda`, `campeao_de_eventos`, `apoiador_do_cafe` e `tesouro_da_guilda`.
 O Apoiador precisa estar ativo no momento da concessão. Depois de concedido, Barista Mestre
 permanece. Quem já reúne as dez recebe Barista na próxima consulta ao perfil.
+
+## Insígnia Exclusiva
+
+A equipe concede uma insígnia personalizada por uma contribuição extensa ao
+desenvolvimento da HatsuTech. Cada pessoa recebe um nome e uma arte próprios.
+O primeiro desenho é **Trololo**. A categoria aparece apenas para o titular
+em **Ver conquistas** no Animes Café. Ele pode escolher a insígnia em
+**Destacar insígnias** para exibi-la no cartão. O total de 12 regulares,
+Barista Mestre e os pontos de Idealizador permanecem independentes.
+
+### Como conceder uma nova insígnia
+
+1. Escolha uma chave inédita, um nome próprio e uma arte diferente. Adicione o
+   par de chave e nome a `EXCLUSIVE_NAMES` em `cogs/engagement/profile_exclusive.py`.
+   Salve a imagem quadrada em `assets/profile/badges/<chave>.png`, com fundo
+   transparente. Mantenha os IDs dos titulares apenas no banco.
+2. Confira a arte com `python scripts/preview_profile.py --exclusive <chave>`.
+   Inclua a nova arte e o catálogo na atualização do bot.
+3. Com acesso administrativo ao MongoDB da HatsuTech e `MONGO_URI` configurado,
+   execute `python scripts/grant_profile_exclusive.py <chave> <id_do_membro>`.
+   A conta precisa ter um perfil no servidor principal. O script verifica os
+   IDs da conta e do servidor e mantém os destaques atuais.
+
+O vínculo fica em `member_profiles.exclusive_badge` e a primeira data em
+`earned.<chave>`. O script cria o índice único parcial `unique_profile_exclusive`
+para impedir que duas contas recebam a mesma insígnia. Repetir a concessão
+preserva a data original. Uma nova concessão não substitui uma existente.
+O bot confere o vínculo ao abrir o perfil e ao salvar o destaque.
 
 ## Reconhecimentos especiais
 
@@ -374,9 +403,10 @@ de gravação nunca são apresentadas como personalização salva.
 
 ## Arte e operação
 
-Os 28 pares de SVGs e PNGs transparentes estão em `assets/profile/badges/`.
-`python scripts/build_profile_assets.py` reconstrói ambos a partir das mesmas
-geometrias com Pillow. Montserrat e sua licença OFL estão em `assets/profile/fonts/`.
+Os 28 pares de SVGs e PNGs transparentes e o PNG original de Trololo
+estão em `assets/profile/badges/`. `python scripts/build_profile_assets.py`
+reconstrói os pares com Pillow e preserva o PNG exclusivo.
+Montserrat e sua licença OFL estão em `assets/profile/fonts/`.
 As cenas em `assets/profile/themes/` e o avatar padrão `assets/profile/guest.jpg`
 foram ilustrados com ImageGen. Não há chamada a uma IA ou serviço de imagem
 na execução do bot. O cache armazena somente arte do projeto e fontes.

@@ -12,6 +12,7 @@ from database import (
     guild_contributions_col, guild_history_col, profile_finals_col, profile_ideas_col, profiles_col, vip_col, voice_col,
 )
 from utils import BOT_OWNER_ID, get_data_guild_id
+from .profile_exclusive import EXCLUSIVE_NAMES
 from .profile_finals import EVENT_MODES, winners
 from .profile_ideas import CONFIRMED
 from .profile_legacy import (
@@ -200,13 +201,20 @@ class ProfileService:
         values = {key: settings[key] for key in ("bio", "theme", "featured") if key in settings}
         if not values:
             return True
+        target = {"_id": f"{guild_id}:{user_id}"}
+        # Recheck ownership in the write itself, even for a previously opened modal.
+        exclusive = [aid for aid in values.get("featured", []) if aid in EXCLUSIVE_NAMES]
+        if exclusive:
+            if guild_id != MAIN_GUILD_ID or len(exclusive) != 1:
+                return False
+            target.update(guild_id=str(guild_id), user_id=str(user_id), exclusive_badge=exclusive[0])
         result = profiles_col.update_one(
-            {"_id": f"{guild_id}:{user_id}"},
+            target,
             {"$set": {**values, "updated_at": datetime.now(timezone.utc)},
              "$setOnInsert": {"guild_id": str(guild_id), "user_id": str(user_id)}},
-            upsert=True,
+            upsert=not exclusive,
         )
-        return bool(result.acknowledged)
+        return bool(result.acknowledged and (not exclusive or result.matched_count == 1))
 
     async def record_activity(self, member, now: datetime | None = None):
         if not is_db_online():
